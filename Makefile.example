@@ -1,0 +1,31 @@
+# Makefile.example - starter template for the module.
+# Copy to Makefile and keep the four required targets: install, run, test, lint.
+
+SHELL := /bin/sh
+.DEFAULT_GOAL := help
+
+.PHONY: help install run test lint
+
+help:
+	@echo "install  restore dependencies"
+	@echo "run      start the local stack"
+	@echo "test     run every test suite with coverage"
+	@echo "lint     run every formatter and linter in check mode"
+
+install:
+	dotnet restore
+	cd web && npm ci
+
+run:
+	docker compose up -d mssql
+	dotnet run --project api
+
+test:
+	dotnet test
+	cd web && npm run test -- --watch=false --browsers=ChromeHeadless
+	cd e2e && npx playwright test
+
+lint:
+	dotnet format --verify-no-changes
+	cd web && npm run lint
+	npx prettier --check .

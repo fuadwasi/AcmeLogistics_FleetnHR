@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+.env.*
+**/bin
+**/obj
+**/TestResults
+**/node_modules
+docs
+e2e
+web
