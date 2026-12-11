@@ -76,7 +76,7 @@ After the corrections the pipeline executes every AI-DLC stage: Workspace Detect
 | `aidlc-docs` template lines | Pass | `0` angle-bracket template lines |
 | Agent line in every business document | Pass for the scaffold | All ten business and design files end with their `BMAD agent:` line |
 | Clean clone of the pushed repository | Pass | `git clone --depth 1` contains the rules, the state, the audit, every hygiene file and no application code |
-| Public remote updated | Pass | `main` is at `d07f9ee`; GitHub API reports `private: False` |
+| Public remote updated | Pass | `git status` shows `main` in sync with `origin/main`; GitHub API reports `private: False` |
 
 ## 6. Completed pre-section-6 work
 
