@@ -1,0 +1,49 @@
+# Acme Logistics - repository hygiene
+# Starter .gitignore was missing from this checkout; these patterns cover the
+# same required exclusions: secrets, build output, AI tool folders and caches.
+
+# --- Secrets and local environment -----------------------------------------
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem
+secrets.json
+
+# --- Build output -----------------------------------------------------------
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.angular/
+**/TestResults/
+**/coverage/
+**/playwright-report/
+**/test-results/
+
+# --- Tooling and editor state ----------------------------------------------
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+.DS_Store
+Thumbs.db
+*.log
+
+# --- AI tool folders, skills and settings (never commit) -------------------
+.agents/
+.opencode/
+skills-lock.json
+_bmad-output/
+AGENTS.md
+opencode.json
+
+# --- AI-DLC runtime; keep the v1 rules tree only ---------------------------
+.aidlc/*
+!.aidlc/aidlc-rules/
+!.aidlc/aidlc-rules/**
+
+# --- Local helper scripts and runtime state --------------------------------
+aidlc/

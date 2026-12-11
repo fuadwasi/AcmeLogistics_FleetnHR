@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.env.*
+**/node_modules
+**/dist
+**/.angular
+**/coverage
+**/TestResults
+docs
+e2e
+api
