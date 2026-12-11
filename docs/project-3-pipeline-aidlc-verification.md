@@ -76,7 +76,7 @@ After the corrections the pipeline executes every AI-DLC stage: Workspace Detect
 | `aidlc-docs` template lines | Pass | `0` angle-bracket template lines |
 | Agent line in every business document | Pass for the scaffold | All ten business and design files end with their `BMAD agent:` line |
 | Clean clone of the pushed repository | Pass | `git clone --depth 1` contains the rules, the state, the audit, every hygiene file and no application code |
-| Public remote updated | Pass | `main` is at `801460d`; GitHub API reports `private: False` |
+| Public remote updated | Pass | `main` is at `d07f9ee`; GitHub API reports `private: False` |
 
 ## 6. Completed pre-section-6 work
 
@@ -95,7 +95,7 @@ After the corrections the pipeline executes every AI-DLC stage: Workspace Detect
 | Phase 2.1 rules path | Present and tracked |
 | Phase 2.2 checker-facing tree | Created |
 | Phase 2.3 state and audit | Written in the AI-DLC formats; append-only audit started |
-| Phase 2 commit | Typed commits `57432ad`, `2184f66` and `801460d`; no AI co-author; pushed to public `main` |
+| Phase 2 commit | Typed commits `57432ad`, `2184f66`, `801460d` and `d07f9ee`; no AI co-author; pushed to public `main` |
 
 ## 7. Remaining blockers and decisions for the learner
 
