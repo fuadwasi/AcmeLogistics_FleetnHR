@@ -126,6 +126,20 @@ public sealed class TripTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task TripDetail_WhenCompanyAdminReads_IsAllowed()
+    {
+        var fleet = await ClientFor("fleet@acme.example", "Fleet@12345");
+        var list = await fleet.GetFromJsonAsync<JsonElement>("/api/v1/trips?pageSize=1");
+        var tripId = list.GetProperty("items")[0].GetProperty("id").GetGuid();
+
+        var company = await ClientFor("company@acme.example", "Company@12345");
+        Assert.Equal(HttpStatusCode.OK, (await company.GetAsync($"/api/v1/trips/{tripId}")).StatusCode);
+
+        var hr = await ClientFor("hr@acme.example", "Hr@12345");
+        Assert.Equal(HttpStatusCode.OK, (await hr.GetAsync($"/api/v1/trips/{tripId}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Options_WhenLicenceExpired_HidesTheDriver()
     {
         var client = await ClientFor("fleet@acme.example", "Fleet@12345");

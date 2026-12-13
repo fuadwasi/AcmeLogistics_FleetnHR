@@ -102,11 +102,11 @@ public sealed class AccessControlTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
-    public async Task HrOfficer_WhenReadingAssignments_IsRefused()
+    public async Task HrOfficer_WhenReadingAssignments_IsRefusedButTripsAreReadable()
     {
         var client = await ClientFor("hr@acme.example", "Hr@12345");
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/assignments")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/trips")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/trips")).StatusCode);
     }
 
     [Fact]

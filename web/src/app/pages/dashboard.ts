@@ -81,10 +81,10 @@ export class DashboardPage {
     ) {
       requests.push(this.count('Drivers', '/api/v1/drivers', '/drivers'));
       requests.push(this.count('Documents', '/api/v1/documents', '/documents'));
+      requests.push(this.count('Trips', '/api/v1/trips', '/trips'));
     }
 
     if (role === 'platform_admin' || role === 'fleet_manager') {
-      requests.push(this.count('Trips', '/api/v1/trips', '/dispatch'));
       requests.push(this.count('Vehicles', '/api/v1/vehicles', '/vehicles'));
       requests.push(this.count('Assignments', '/api/v1/assignments', '/dispatch'));
     }

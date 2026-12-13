@@ -57,6 +57,20 @@ and tests; it is deliberately out of scope for this assessment.
 The assignment endpoint still re-checks eligibility and returns 409
 `DOCUMENT_EXPIRED`; the filtered list is a usability guard, not the authority.
 
+### Trips screen (2026-12-14)
+
+Trip creation was only reachable inside Dispatch, which only fleet and platform
+roles can open, so a company administrator never saw it. Added:
+
+- a **Trips** menu item for every staff role, with a searchable, status-filtered
+  trip list and a Details popup on every row;
+- New trip on that screen for platform administrators and fleet managers;
+  company administrators and HR officers get read-only access;
+- `GET /api/v1/trips` and `GET /api/v1/trips/{id}` moved to the staff policy;
+  `POST /api/v1/trips`, assignment and options stay fleet-only;
+- the app shell is served with `Cache-Control: no-cache` so a stale bundle cannot
+  hide new menu items.
+
 ## 2. Data model
 
 ```text
@@ -96,9 +110,9 @@ A Playwright regression test asserts the same behaviour with a mocked PDF.
 Local gates:
 
 ```text
-dotnet test   20 unit + 69 API passed (7 new trip tests)
+dotnet test   20 unit + 70 API passed (8 new trip tests)
 ng test       12 Angular tests passed
-playwright    17 access-control, form and trip tests passed
+playwright    19 access-control, form and trip tests passed
 make lint     exit 0
 ```
 

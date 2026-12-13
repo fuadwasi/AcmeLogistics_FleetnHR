@@ -571,3 +571,47 @@ test('trip details open in a popup', async ({ page }) => {
   await expect(detail).toContainText('DHAKA-TEST-1');
   await expect(detail).toContainText('assigned');
 });
+
+test('company administrator can read trips and details but cannot create them', async ({
+  page,
+}) => {
+  await mockApi(page);
+  await signIn(page, 'company@acme.example');
+
+  const nav = (await page.locator('[data-testid="main-nav"] a').allTextContents()).map((label) =>
+    label.trim(),
+  );
+  expect(nav).toContain('Trips');
+  expect(nav).not.toContain('Dispatch');
+
+  await page.goto('/trips');
+  await page.waitForSelector('[data-testid="trips-table"]');
+  await expect(page.locator('[data-testid="new-trip"]')).toHaveCount(0);
+
+  await page.locator('[data-testid="trip-details"]').first().click();
+  const detail = page.locator('[data-testid="trip-detail"]');
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText('Eligible Driver');
+  await expect(detail).toContainText('DHAKA-TEST-1');
+  await expect(detail).toContainText('Eligibility snapshot');
+});
+
+test('fleet manager creates a trip from the Trips screen', async ({ page }) => {
+  let posted: Record<string, unknown> | null = null;
+  await mockApi(page);
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/v1/trips') && request.method() === 'POST') {
+      posted = request.postDataJSON() as Record<string, unknown>;
+    }
+  });
+
+  await signIn(page, 'fleet@acme.example');
+  await page.goto('/trips');
+  await page.locator('[data-testid="new-trip"]').click();
+  await expect(page.locator('[data-testid="trip-form"]')).toBeVisible();
+  await page.locator('[data-testid="save-trip"]').click();
+
+  await expect(page.locator('[data-testid="trips-notice"]')).toContainText('created');
+  expect(posted).not.toBeNull();
+  expect(String(posted!.reference)).toContain('TRIP-');
+});

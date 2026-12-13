@@ -13,6 +13,7 @@ import { NoAccessPage } from './pages/no-access';
 import { RulesPage } from './pages/rules';
 import { SignInPage } from './pages/sign-in';
 import { TenantsPage } from './pages/tenants';
+import { TripsPage } from './pages/trips';
 import { UsersPage } from './pages/users';
 import { VehiclesPage } from './pages/vehicles';
 
@@ -49,6 +50,11 @@ export const routes: Routes = [
   {
     path: 'documents',
     component: DocumentsPage,
+    canActivate: [authGuard, roleGuard(STAFF_ROLES)],
+  },
+  {
+    path: 'trips',
+    component: TripsPage,
     canActivate: [authGuard, roleGuard(STAFF_ROLES)],
   },
   {

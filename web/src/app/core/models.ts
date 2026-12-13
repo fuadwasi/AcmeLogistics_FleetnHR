@@ -228,3 +228,35 @@ export function dhakaForInput(value: string): string {
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
+
+export interface EligibilityDocument {
+  type: string;
+  status: string;
+  expiryDate: string | null;
+  reason: string | null;
+}
+
+export interface TripDetail {
+  id: string;
+  reference: string;
+  status: string;
+  plannedStartUtc: string;
+  plannedEndUtc: string;
+  startedAtUtc: string | null;
+  completedAtUtc: string | null;
+  assignment: {
+    id: string;
+    status: string;
+    checkedAtUtc: string;
+    driverId: string;
+    driverName: string | null;
+    driverCode: string | null;
+    vehicleId: string;
+    vehicleRegistration: string | null;
+    eligibility: {
+      isEligible: boolean;
+      checkedAtDhaka: string;
+      documents: EligibilityDocument[];
+    } | null;
+  } | null;
+}

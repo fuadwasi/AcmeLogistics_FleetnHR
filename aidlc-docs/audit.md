@@ -347,3 +347,15 @@
 **Context**: "Trip creation, detail viewing and assignment filtering are deployed and verified; the live failures seen during testing were test timing, not application faults, and the persisted assignment was confirmed through the API."
 
 ---
+
+## CONSTRUCTION - Trips screen for all staff
+
+**Timestamp**: 2026-12-14T03:00:00Z
+
+**User Input**: "still i can't see any option to create the trip on the web panel. can you please check how to add the trip on the ui. also can you plase add the trip details show option so the admin/permitted users can know about the trip in detail."
+
+**AI Response**: "The create button existed but only inside Dispatch, which is visible to fleet and platform roles, so a company administrator could not see it. Added a Trips menu for every staff role: searchable and status-filtered list, a New trip modal for platform administrators and fleet managers, and a Details popup on every row showing the assignment, driver, vehicle and eligibility snapshot. Moved trip list and detail reads to the staff policy while keeping creation, assignment and options fleet-only. Served the app shell with Cache-Control no-cache so a stale bundle cannot hide the new menu. Verified as a company administrator (Trips visible, list, details, no create) and as a fleet manager (New trip, creation, details); 10 live checks pass, 70 API and 19 Playwright tests pass."
+
+**Context**: "Trip creation and detail viewing are now discoverable for permitted users and read-only for company administrators and HR."
+
+---

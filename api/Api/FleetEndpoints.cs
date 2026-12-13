@@ -34,9 +34,9 @@ public static class FleetEndpoints
         api.MapGet("/assignments", ListAssignments).RequireAuthorization("FleetManager");
         api.MapPost("/assignments", CreateAssignment).RequireAuthorization("FleetManager");
         api.MapDelete("/assignments/{id:guid}", CancelAssignment).RequireAuthorization("FleetManager");
-        api.MapGet("/trips", ListTrips).RequireAuthorization("FleetManager");
+        api.MapGet("/trips", ListTrips).RequireAuthorization("Staff");
         api.MapPost("/trips", CreateTrip).RequireAuthorization("FleetManager");
-        api.MapGet("/trips/{id:guid}", GetTrip).RequireAuthorization("FleetManager");
+        api.MapGet("/trips/{id:guid}", GetTrip).RequireAuthorization("Staff");
         api.MapGet("/dispatch/options", AssignmentOptions).RequireAuthorization("FleetManager");
     }
 
