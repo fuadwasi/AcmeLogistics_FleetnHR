@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acme Logistics - Console Wireframes</title>
+  <style>
+    :root {
+      --ink: #1f2933;
+      --muted: #52606d;
+      --line: #9aa5b1;
+      --paper: #f5f7fa;
+      --panel: #ffffff;
+      --accent: #14532d;
+      --danger: #9b1c1c;
+      --warn: #92400e;
+      --soft: #e4e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font: 14px/1.45 "Segoe UI", Arial, sans-serif;
+    }
+    header {
+      padding: 24px 28px 18px;
+      background: var(--accent);
+      color: #fff;
+    }
+    header h1 { margin: 0 0 4px; font-size: 22px; }
+    header p { margin: 0; opacity: .85; }
+    .wrap { padding: 22px; }
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 10px 18px;
+      margin-bottom: 18px; color: var(--muted);
+    }
+    .legend span::before {
+      content: ""; display: inline-block; width: 10px; height: 10px;
+      margin-right: 6px; border: 1px solid var(--line); background: #fff;
+    }
+    .legend .danger::before { background: #fde8e8; border-color: var(--danger); }
+    .legend .warn::before { background: #fef3c7; border-color: var(--warn); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 18px;
+    }
+    .frame {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      min-height: 420px;
+      display: flex;
+      flex-direction: column;
+    }
+    .frame h2 {
+      margin: 0; padding: 9px 12px;
+      font-size: 14px; background: var(--soft);
+      border-bottom: 1px solid var(--line);
+      display: flex; justify-content: space-between; gap: 8px;
+    }
+    .frame h2 small { font-weight: 400; color: var(--muted); }
+    .body { padding: 12px; flex: 1; }
+    .row { display: flex; gap: 10px; margin-bottom: 10px; }
+    .col { flex: 1; }
+    .box {
+      border: 1px dashed var(--line);
+      background: #fbfcfd;
+      padding: 8px;
+      min-height: 32px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .box strong { display: block; color: var(--ink); font-size: 12px; margin-bottom: 3px; }
+    .box.fill { background: #eef2f6; }
+    .box.tall { min-height: 82px; }
+    .box.btn { text-align: center; background: var(--accent); color: #fff; border: 1px solid var(--accent); }
+    .box.btn.ghost { background: #fff; color: var(--accent); }
+    .box.err { background: #fde8e8; border-color: var(--danger); color: var(--danger); }
+    .box.ok { background: #e8f5e9; border-color: var(--accent); color: var(--accent); }
+    .table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .table th, .table td { border: 1px solid var(--soft); padding: 5px 6px; text-align: left; }
+    .table th { background: var(--soft); font-weight: 600; }
+    .table td.actions { color: var(--accent); white-space: nowrap; }
+    .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .field {
+      border: 1px solid var(--line); background: #fff; padding: 7px 8px;
+      color: var(--muted); font-size: 12px; margin: 4px 0 10px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      border: 1px solid var(--line); padding: 3px 7px; font-size: 11px; background: #fff;
+    }
+    .chip.bad { border-color: var(--danger); color: var(--danger); background: #fde8e8; }
+    .chip.warn { border-color: var(--warn); color: var(--warn); background: #fef3c7; }
+    .muted { color: var(--muted); }
+    .mono { font-family: Consolas, "Courier New", monospace; }
+    .note {
+      margin-top: 22px; padding: 12px 14px; background: #fff; border-left: 4px solid var(--accent);
+      color: var(--muted);
+    }
+    @media print {
+      body { background: #fff; }
+      header { background: #fff; color: #000; border-bottom: 2px solid #000; }
+      .frame { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Acme Logistics - Console Wireframes</h1>
+  <p>Project 3 · Fleet and HR Letters · ten screens · working UX artifact · 2026-12-13</p>
+</header>
+
+<div class="wrap">
+  <div class="legend">
+    <span>Wireframe area</span>
+    <span class="danger">Refusal / validation</span>
+    <span class="warn">Attention / expiring</span>
+    <span>Status text is illustrative; the API is the source of truth.</span>
+  </div>
+
+  <div class="grid">
+
+    <section class="frame">
+      <h2>1. Sign in <small>FR-AUTH-06</small></h2>
+      <div class="body">
+        <div class="row">
+          <div class="col">
+            <div class="label">Email</div>
+            <div class="field">fleet.manager@acme.example</div>
+            <div class="label">Password</div>
+            <div class="field">••••••••••</div>
+            <div class="box btn">Sign in</div>
+            <div class="box err" style="margin-top:10px">
+              Five failures: <strong>Account locked for 15 minutes</strong>
+              No email enumeration.
+            </div>
+            <div class="box" style="margin-top:8px">Deactivated account: contact your administrator.</div>
+          </div>
+          <div class="col">
+            <div class="box tall fill">
+              <strong>Role home after sign-in</strong>
+              Company administrator → Users<br>
+              Fleet manager → Dispatch / fleet<br>
+              HR officer → Rules / letters<br>
+              Platform administrator → Dashboard<br>
+              Driver → mobile API only
+            </div>
+            <div class="box" style="margin-top:10px">Tokens held in memory; one silent refresh on 401.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="frame">
+      <h2>2. Users <small>FR-CON-03</small></h2>
+      <div class="body">
+        <div class="row">
+          <div class="col box">Search name / email</div>
+          <div class="box btn ghost" style="min-width:110px">Create user</div>
+        </div>
+        <table class="table">
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            <tr><td>Farhana Akter</td><td>farhana@acme.example</td><td>Company admin</td><td>Active</td><td class="actions">Edit · Deactivate</td></tr>
+            <tr><td>Rahim Uddin</td><td>rahim@acme.example</td><td>Fleet manager</td><td>Active</td><td class="actions">Edit · Deactivate</td></tr>
+            <tr><td>Nusrat Jahan</td><td>nusrat@acme.example</td><td>HR officer</td><td>Inactive</td><td class="actions">Edit · Reactivate</td></tr>
+          </tbody>
+        </table>
+        <div class="box err" style="margin-top:10px">Self-deactivation: 409 <span class="mono">SELF_DEACTIVATION_FORBIDDEN</span> — row unchanged.</div>
+        <div class="box err" style="margin-top:6px">Last active company administrator: 409 <span class="mono">LAST_COMPANY_ADMIN</span> — row unchanged.</div>
+      </div>
+    </section>
+
+    <section class="frame">
+      <h2>3. Vehicles <small>FR-CON-04</small></h2>
+      <div class="body">
+        <div class="row">
+          <div class="col box">Search registration / make</div>
+          <div class="box btn ghost" style="min-width:120px">Add vehicle</div>
+        </div>
+        <table class="table">
+          <thead><tr><th>Registration</th><th>Make / model</th><th>Registration</th><th>Insurance</th><th>Actions</th></tr></thead>
+          <tbody>
+            <tr><td>DHAKA-TRUCK-17</td><td>Volvo FH</td><td>Valid · 2027-03-31</td><td class="chip warn">Expiring · 2026-12-20</td><td class="actions">View · Edit</td></tr>
+            <tr><td>DHAKA-TRUCK-22</td><td>Scania R</td><td>Valid · 2027-01-15</td><td>Valid · 2027-06-30</td><td class="actions">View · Edit</td></tr>
+            <tr><td>DHAKA-TRUCK-31</td><td>MAN TGX</td><td class="chip bad">Expired · 2026-12-10</td><td>Valid · 2027-02-28</td><td class="actions">View · Edit</td></tr>
+          </tbody>
+        </table>
+        <div class="box" style="margin-top:10px">Document status is computed in Dhaka time; expiring means within 30 days.</div>
+      </div>
+    </section>
+
+    <section class="frame">
+      <h2>4. Drivers <small>FR-CON-05</small></h2>
+      <div class="body">
+        <div class="row">
+          <div class="col box">Search name in Bangla or English / licence</div>
+          <div class="box btn ghost" style="min-width:120px">Add driver</div>
+        </div>
+        <table class="table">
+          <thead><tr><th>Name (English)</th><th>Name (Bangla)</th><th>Licence</th><th>Language</th><th>Actions</th></tr></thead>
+          <tbody>
+            <tr><td>Karim Ahmed</td><td>করিম আহমেদ</td><td class="chip warn">Expiring · 2027-01-05</td><td>bn</td><td class="actions">View · Edit</td></tr>
+            <tr><td>Jamal Hossain</td><td>জামাল হোসেন</td><td>Valid · 2027-08-31</td><td>bn</td><td class="actions">View · Edit</td></tr>
+            <tr><td>Peter Gomes</td><td>পিটার গোমেজ</td><td>Valid · 2028-02-28</td><td>en</td><td class="actions">View · Edit</td></tr>
+          </tbody>
+        </table>
+        <div class="box" style="margin-top:10px">Bangla and English are equal; search matches either script without transliteration.</div>
+      </div>
+    </section>
+
+    <section class="frame">
+      <h2>5. Documents <small>FR-CON-06</small></h2>
+      <div class="body">
+        <div class="row">
+          <div class="col">
+            <div class="label">Type</div><div class="field">Insurance</div>
+            <div class="label">Owner</div><div class="field">DHAKA-TRUCK-17</div>
+            <div class="label">Number</div><div class="field">POL-2026-0091</div>
+          </div>
+          <div class="col">
+            <div class="label">Issue date</div><div class="field">2026-12-01</div>
+            <div class="label">Expiry date</div><div class="field">2027-11-30</div>
+            <div class="box btn">Save document</div>
+          </div>
+        </div>
+        <div class="box err">422 field map: <span class="mono">expiryDate</span> must be after the issue date. No row written.</div>
+        <table class="table" style="margin-top:10px">
+          <thead><tr><th>Type</th><th>Number</th><th>Issue</th><th>Expiry</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Insurance</td><td>POL-2026-0091</td><td>2026-12-01</td><td>2027-11-30</td><td>Active</td></tr>
+            <tr><td>Insurance</td><td>POL-2025-0044</td><td>2025-12-01</td><td>2026-11-30</td><td class="muted">Superseded</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="frame">
+      <h2>6. Dispatch <small>FR-CON-07</small></h2>
+      <div class="body">
+        <div class="row">
+          <div class="col">
+            <div class="label">Trip</div><div class="field">TRIP-2026-1213-04</div>
+            <div class="label">Driver</div><div class="field">Karim Ahmed</div>
+            <div class="label">Vehicle</div><div class="field">DHAKA-TRUCK-17</div>
+            <div class="label">Planned start (Dhaka)</div><div class="field">2026-12-13 19:00</div>
+          </div>
+          <div class="col">
+            <div class="box tall ok">
+              <strong>Eligibility snapshot</strong>
+              Licence: valid · 2027-01-05<br>
+              Registration: valid · 2027-03-31<br>
+              Insurance: expiring · 2026-12-20<br>
+              Checked: 2026-12-13T13:00:00Z
+            </div>
+            <div class="box btn" style="margin-top:10px">Create assignment</div>
+          </div>
+        </div>
+        <div class="box err" style="margin-top:10px">
+          409 <span class="mono">DOCUMENT_EXPIRED</span> — Insurance expired 2026-12-10 in Dhaka.
+          Checked 2026-12-13T18:00:00+06:00. No assignment row.
+        </div>
+      </div>
+    </section>
+
+    <section class="frame">
+      <h2>7. Rules <small>FR-CON-08</small></h2>
+      <div class="body">
+        <div class="row">
+          <div class="col box" style="max-width:150px">Rule list<br><span class="muted">Insurance warning<br>Licence expiry<br>Registration expiry</span></div>
+          <div class="col">
+            <div class="label">Template code</div><div class="field">INSURANCE_WARNING</div>
+            <div class="row">
+              <div class="col"><div class="label">Direction</div><div class="field">Before</div></div>
+              <div class="col"><div class="label">Offset</div><div class="field">14 days</div></div>
+              <div class="col"><div class="label">Cool-down</div><div class="field">30 days</div></div>
+            </div>
+            <div class="chips">
+              <span class="chip">English template: approved</span>
+              <span class="chip bad">Bangla template: missing</span>
+              <span class="chip">Driver preferred</span>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <div class="box btn ghost">Validate</div>
+              <div class="box btn">Publish</div>
+              <div class="box btn ghost">Disable</div>
+            </div>
+          </div>
+        </div>
+        <div class="box err">Publish refused: approved Bangla template is required. 409 <span class="mono">RULE_CONFLICT</span> names the existing rule when a key clashes.</div>
+        <div class="box" style="margin-top:8px">Version history: v1 published 2026-12-10; v2 draft. Published versions are immutable.</div>
+      </div>
+    </section>
+
+    <section class="frame">
+      <h2>8. Dry run <small>FR-CON-09</small></h2>
+      <div class="body">
+        <div class="row">
+          <div class="col"><div class="label">Rule</div><div class="field">Insurance expiry · 14 days before</div></div>
+          <div class="col"><div class="label">From</div><div class="field">2026-12-13</div></div>
+          <div class="col"><div class="label">To</div><div class="field">2027-01-12</div></div>
+        </div>
+        <div class="box btn" style="max-width:160px">Run dry run</div>
+        <div class="row" style="margin-top:10px">
+          <div class="col box ok"><strong>Would send</strong> 12</div>
+          <div class="col box warn"><strong>Suppressed</strong> 3</div>
+          <div class="col box"><strong>Skipped</strong> 2</div>
+        </div>
+        <table class="table">
+          <thead><tr><th>Driver</th><th>Language</th><th>Fire date</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td>Karim Ahmed</td><td>bn</td><td>2026-12-20</td><td>Would send</td></tr>
+            <tr><td>Jamal Hossain</td><td>bn</td><td>2026-12-20</td><td>Suppressed · lift 2027-01-19</td></tr>
+          </tbody>
+        </table>
+        <div class="box" style="margin-top:8px">Nothing sent, no letter, no outbox, no suppression row.</div>
+      </div>
+    </section>
+
+    <section class="frame">
+      <h2>9. Letters <small>FR-CON-10</small></h2>
+      <div class="body">
+        <div class="row">
+          <div class="col box" style="max-width:170px">
+            Letter list<br>
+            <span class="muted">Karim · bn · sent<br>Jamal · bn · dead letter<br>Peter · en · queued</span>
+          </div>
+          <div class="col">
+            <div class="box tall">
+              <strong>Rendered body in Bangla</strong>
+              প্রিয় করিম আহমেদ,<br>
+              আপনার বীমা পলিসি POL-2026-0091 আগামী ২০ ডিসেম্বর ২০২৬ তারিখে শেষ হবে।
+            </div>
+            <div class="chips" style="margin-top:8px">
+              <span class="chip">Template v2</span>
+              <span class="chip">Attempts 2</span>
+              <span class="chip bad">Last error: SMTP timeout</span>
+            </div>
+            <div class="box btn" style="margin-top:8px; max-width:120px">Resend</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="frame">
+      <h2>10. Dashboard <small>FR-CON-11</small></h2>
+      <div class="body">
+        <div class="row">
+          <div class="col box warn"><strong>Expiring documents</strong> 7</div>
+          <div class="col box"><strong>Pending letters</strong> 4</div>
+          <div class="col box err"><strong>Dead letters</strong> 1</div>
+        </div>
+        <div class="box tall">
+          <strong>Expiring documents</strong><br>
+          DHAKA-TRUCK-17 · insurance · 2026-12-20<br>
+          Karim Ahmed · licence · 2027-01-05<br>
+          DHAKA-TRUCK-31 · registration · expired
+        </div>
+        <div class="box" style="margin-top:8px">
+          <strong>Pending letters</strong> · 4 queued, oldest 12 minutes<br>
+          <strong>Dead letters</strong> · 1 SMTP timeout, resend available
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="note">
+    <strong>Working artifact.</strong> These are low-fidelity wireframes for review, not a
+    visual design system. The console displays API decisions and never recomputes
+    eligibility, conflict, cool-down or language. Ten screens, no dispatch board,
+    no drag-and-drop, no bulk export.
+  </div>
+</div>
+</body>
+</html>

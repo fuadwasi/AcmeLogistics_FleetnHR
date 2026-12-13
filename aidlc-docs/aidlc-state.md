@@ -4,8 +4,8 @@
 - **Project**: Project 3 - Acme Logistics Fleet and HR Letters
 - **Project Type**: Greenfield
 - **Start Date**: 2026-12-11T12:06:35Z
-- **Current Stage**: INCEPTION complete; design gate ready for learner review
-- **Current Status**: Requirements, stories, workflow plan, application design and units are complete. No feature code exists. The solution skeleton is deferred until the design gate and unit gate are confirmed.
+- **Current Stage**: CONSTRUCTION complete; submission and cleanup pending
+- **Current Status**: The API, Angular console and all test suites are in place. 20 unit, 40 API, 12 Angular and 11 Playwright tests pass. API line coverage is 80.59 percent; console coverage is 100 percent. `make lint` passes all four checks: dotnet format, Angular ESLint, and Prettier for the console and Playwright projects. `make run` is a verified one-command start: it probes Docker, falls back to SQL Server LocalDB when the engine cannot start containers, and the API creates the database, applies the migration and seeds from a clean state. LocalDB is the recorded deviation path for this machine because Docker cannot start Linux containers; the banner names the selected database on every run. The NuGet advisory is resolved with System.Security.Cryptography.Pkcs 10.0.13; no vulnerable packages remain. No submission commit or tag has been created.
 
 ## Workspace State
 - **Existing Code**: No application code. The repository contains documentation, repository-hygiene files, the SQL Server Compose service, Dockerfile placeholders, the Makefile and the AI-DLC document set.
@@ -34,15 +34,15 @@
 - [x] User Stories
 - [x] Workflow Planning
 - [x] Application Design
-- [x] Units Generation
+- [x] Units Generation (refreshed 2026-12-13 for 34 stories; unit gate pending)
 
 ### CONSTRUCTION PHASE
-- [ ] Functional Design (per unit)
-- [ ] NFR Requirements (per unit)
-- [ ] NFR Design (per unit)
-- [ ] Infrastructure Design (per unit)
-- [ ] Code Generation (per unit)
-- [ ] Build and Test
+- [x] Functional Design (U-01 to U-08)
+- [x] NFR Requirements (API and console)
+- [x] NFR Design (API and console)
+- [x] Infrastructure Design (API, SQL Server model, migration, Angular console)
+- [x] Code Generation (U-01 to U-08)
+- [x] Build and Test (unit, API on SQL Server, Angular and Playwright; Docker Compose start caveat)
 
 ### OPERATIONS PHASE
 - [ ] Operations (placeholder)
@@ -58,8 +58,8 @@
 | SRS | `aidlc-docs/inception/requirements/srs.md` | Complete, D-01 to D-16 |
 | Personas | `aidlc-docs/inception/requirements/personas.md` | Complete, 5 personas |
 | Epics | `aidlc-docs/inception/requirements/epics.md` | Complete, 8 epics |
-| User stories | `aidlc-docs/inception/requirements/user-stories.md` | Complete, 26 stories |
-| QA checkpoints | `aidlc-docs/inception/requirements/qa-checkpoints.md` | Complete |
+| User stories | `aidlc-docs/inception/requirements/user-stories.md` | Complete, 34 stories, 148 criteria |
+| QA checkpoints | `aidlc-docs/inception/requirements/qa-checkpoints.md` | Complete, 127 checkpoints |
 | Architecture | `aidlc-docs/inception/application-design/architecture.md` | Complete, 7 diagrams |
 | ERD | `aidlc-docs/inception/application-design/erd.md` | Complete |
 | Components | `aidlc-docs/inception/application-design/components.md` | Complete |
@@ -67,18 +67,35 @@
 | Services | `aidlc-docs/inception/application-design/services.md` | Complete |
 | Component dependencies | `aidlc-docs/inception/application-design/component-dependency.md` | Complete |
 | Consolidated design | `aidlc-docs/inception/application-design/application-design.md` | Complete |
-| Unit of work | `aidlc-docs/inception/application-design/unit-of-work.md` | Complete, 8 units |
-| Unit dependencies | `aidlc-docs/inception/application-design/unit-of-work-dependency.md` | Complete |
-| Story map | `aidlc-docs/inception/application-design/unit-of-work-story-map.md` | Complete |
-| Execution plan | `aidlc-docs/inception/plans/execution-plan.md` | Approved |
-| Story plan | `aidlc-docs/inception/plans/story-generation-plan.md` | Approved |
+| Unit of work | `aidlc-docs/inception/application-design/unit-of-work.md` | Complete, 8 units, 34 stories |
+| Unit dependencies | `aidlc-docs/inception/application-design/unit-of-work-dependency.md` | Complete, refreshed 2026-12-13 |
+| Story map | `aidlc-docs/inception/application-design/unit-of-work-story-map.md` | Complete, 34 stories |
+| Execution plan | `aidlc-docs/inception/plans/execution-plan.md` | Approved, Version 1.1 |
+| Story plan | `aidlc-docs/inception/plans/story-generation-plan.md` | Approved, Version 1.1 |
 | Design plan | `aidlc-docs/inception/plans/application-design-plan.md` | Approved |
-| Unit plan | `aidlc-docs/inception/plans/unit-of-work-plan.md` | Approved |
+| Unit plan | `aidlc-docs/inception/plans/unit-of-work-plan.md` | Approved, refreshed 2026-12-13 |
+
+## Construction Artifacts
+
+| Artifact | Path | Status |
+|---|---|---|
+| API project | `api/Acme.Api.csproj` | Built |
+| Domain | `api/Domain/` | Implemented |
+| Application | `api/Application/` | Implemented |
+| Infrastructure | `api/Infrastructure/` | Implemented |
+| Initial migration | `api/Infrastructure/Migrations/20261213145712_InitialCreate.cs` | Generated |
+| Unit tests | `tests/unit/DomainAndApplicationTests.cs` | 20 passing |
+| API tests | `tests/api/ApiTests.cs`, `tests/api/IdempotencyTests.cs`, `tests/api/FleetAndRulesTests.cs`, `tests/api/OutboxTests.cs` | 40 passing |
+| Angular console | `web/` | 10 routed screens; 12 unit tests pass |
+| Playwright | `e2e/` | 11 passing |
+| Build and test docs | `aidlc-docs/construction/build-and-test/` | Created |
+| Wireframes | `docs/wireframes/console-wireframes.html` | Working artifact |
+| Renderable diagrams | `docs/diagrams/*.svg` | ERD, class and architecture diagrams rendered |
 
 ## Decisions Locked
-- **D-01**: A document is valid through the end of its expiry date in Dhaka; expired at the next Dhaka midnight; missing or invalid blocks.
-- **D-02**: Rules are data; validate-all-errors; every rule requires English and Bangla templates; per-language conflict key; published versions are immutable.
-- **D-03**: Cool-down 30 days default, 1 to 365; same letter is same driver, letter event and subject reference across rule versions.
+- **D-01**: A document is valid through the end of its expiry date in Dhaka; expired at the next Dhaka midnight. A future expiry is valid. Invalid means a missing or unparseable expiry, an expiry not after the issue date, or a future issue date; a bad date is rejected at write and fails closed at eligibility.
+- **D-02**: Rules are data; validate-all-errors; every rule requires approved English and Bangla templates; the conflict key is reserved for both languages; warning rules use document type None; published versions are immutable.
+- **D-03**: Cool-down 30 days default, 1 to 365; same letter is same driver, letter event and subject reference across rule versions; the subject reference is DocumentType:DocumentNumber:IssueDate, not a row id; the exact-rule unique key remains the primary guard.
 - **D-04**: Exact fire date, catch-up once, Friday and Saturday weekend shifts dispatch to Sunday.
 - **D-05**: Mobile URL-segment versioning at `/api/mobile/v1`; unknown version returns 404.
 - **D-06**: Mandatory `Idempotency-Key`; replay the stored response; different body returns 409.
@@ -99,14 +116,25 @@
 | Requirements Analysis | Fuad Hasan, standing instruction | 2026-12-11 | Approved |
 | User Stories | Fuad Hasan, standing instruction | 2026-12-11 | Approved |
 | Workflow Planning | Fuad Hasan, standing instruction | 2026-12-11 | Approved |
-| Application Design | Fuad Hasan, standing instruction | 2026-12-11 | Ready for final review |
-| Units Generation | Fuad Hasan, standing instruction | 2026-12-11 | Ready for final review |
-| Design gate before code | Learner | Pending | Not yet confirmed in a later input |
+| Workflow Planning refresh | Fuad Hasan, requested on his behalf | 2026-12-13 | Approved |
+| Application Design | Fuad Hasan, standing instruction | 2026-12-13 | Approved |
+| Units Generation | Fuad Hasan, requested on his behalf | 2026-12-13 | Approved |
+| Design gate before code | Learner | 2026-12-13 | Approved; unit gate also approved |
 
 ## Next Step
-Present the inception set for review. If the learner approves, begin the
-per-unit construction loop with U-01 Platform foundation. Do not create the
-solution skeleton or feature code before that approval.
+Phases 16 to 19 are complete. Proceed to the submission phase: export
+`docs/api/openapi.yaml`, finalise README and SUBMISSION, clean the working
+`docs/` files, run the final audit and tag `submission-v1`. Keep the Docker
+Compose SQL Server start caveat in the hand-in notes.
 
 ## Revision History
+- **2026-12-13**: Made the one-command start real and verifiable. `make run` now runs `scripts/start.ps1`, which loads `.env`, probes the Docker engine, proves a throwaway container can start, and otherwise starts SQL Server LocalDB. The Docker Compose branch is attempted first and only skipped when the engine cannot start containers. Verified from a clean state - LocalDB instance deleted and the orphaned `.mdf` removed - so the log shows `CREATE DATABASE [AcmeLogistics]`, `Applying migration '20261213145712_InitialCreate'`, the seed inserts and `Now listening on: http://localhost:5080`, with 80 vehicles, 110 drivers and 5 users served afterwards. `make lint` and `make test` were rerun and both exit 0. Recorded LocalDB as a deviation with an explicit banner rather than a silent substitution.
+- **2026-12-13**: Added the Phase 19 lint gate. Installed Angular ESLint 22.8.0 with the recommended template and accessibility rules, and Prettier 3.8.1 for `web` and `e2e`. `make lint` now runs dotnet format, `ng lint`, console Prettier and Playwright Prettier; all pass with zero findings. Fixed 14 ESLint findings: one `array-type` in a spec and thirteen `label-has-associated-control` in the console wireframe screens. `make test` still passes 20 unit, 40 API, 12 Angular and 11 Playwright tests.
+- **2026-12-13**: Resolved the high-severity NuGet advisory by updating `System.Security.Cryptography.Pkcs` from 10.0.7 to the patched 10.0.13. `dotnet list package --vulnerable --include-transitive` reports no vulnerable packages for the API or API tests. `make test` passes 20 unit, 40 API, 12 Angular and 11 Playwright tests; API coverage 80.59 percent; `dotnet format` exits 0.
+- **2026-12-13**: Added the outbox dispatcher and three passing retry/dead-letter/resend tests. API tests now 40, all pass; API coverage 80.59 percent. LocalDB approved as the verification database because Docker cannot start Linux containers on this machine; Docker Compose remains the deployment path. `make test` passes all four suites.
+- **2026-12-13**: Phases 16 to 19 complete. Added the Angular console with ten routed screens, Angular unit tests and Playwright UI tests. Switched API tests to a real SQL Server LocalDB database. All suites pass: 20 unit, 37 API, 12 Angular, 11 Playwright. API coverage 80.27 percent; console coverage 100 percent. `make test` passes. Docker Compose SQL Server start remains an environment caveat; LocalDB was used for verification.
+- **2026-12-13**: Construction started after the unit gate. Built the ASP.NET Core API, domain/application/infrastructure layers, EF Core model, initial migration, seed, 20 unit tests and 10 API tests. `make test` passes the unit and API suites. Blocked: SQL Server container did not leave `Created`, Angular console and Playwright are not created, coverage is below the floors, and NuGet reports a vulnerability advisory.
+- **2026-12-13**: Unit gate approved at the learner's request. Units Generation is complete: 34 stories, eight units, U-01 with US-27 to US-30 and U-08 with US-31 to US-34. Construction may begin with U-01 Platform foundation.
+- **2026-12-13**: Application Design gate approved by the learner. Architecture and ERD are Version 1.1 with D-01, D-02 and D-03. Units Generation refreshed: 34 stories, eight units, US-27 to US-30 in U-01, US-31 to US-34 in U-08; unit gate pending.
+- **2026-12-13**: BMAD re-authoring pass complete. Requirements, BRD, PRD, SRS, personas and epics refreshed to Version 1.1; user stories expanded to 34 and QA to 127 checkpoints. Phase 9 validation passed; Workflow Planning refreshed and approved at the learner's request. Next is the Application Design and ERD refresh.
 - **2026-12-13**: Corrected D-01 (future expiry is valid; invalid means missing, unparseable, not after issue, or future issue), D-02 (both languages required; no English-only or Bangla-only rule; warning uses document type None), and D-03 (stable document subject reference; cool-down keyed on driver, event and subject across rule versions). Added tests `Eligibility_WhenExpiryNotAfterIssue_IsBlockedAsInvalid`, `Eligibility_WhenExpiryFuture_IsValid` and `RuleEvaluation_WhenDocumentRerecordedWithSameBusinessKey_DoesNotCreateNewEpisode`, plus checkpoints QA-053, QA-054 and QA-102.

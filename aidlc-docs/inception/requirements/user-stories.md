@@ -2,8 +2,8 @@
 
 **Project:** Project 3 - Acme Logistics Fleet and HR Letters
 **Document:** User Stories with Given/When/Then acceptance criteria
-**Version:** 1.0
-**Date:** 2026-12-11
+**Version:** 1.1
+**Date:** 2026-12-13
 **Status:** Approved for design
 **Owner:** Fuad Hasan, learner
 
@@ -32,7 +32,7 @@ can reach the work my role allows.
 **Statement:** As a company administrator, I want to create, edit and deactivate
 users in my company so that access follows employment.
 **Value:** No shared logins; every action is attributable.
-**Tests:** `Users_WhenCompanyAdminCreatesUser_Succeeds`, `Users_WhenDuplicateEmail_ReturnsConflict`, `Users_WhenDeactivated_KeepsHistoryAndBlocksLogin`, `Users_WhenOtherTenant_ReturnsNotFound`
+**Tests:** `Users_WhenCompanyAdminCreatesUser_Succeeds`, `Users_WhenDuplicateEmail_ReturnsConflict`, `Users_WhenDeactivated_KeepsHistoryAndBlocksLogin`, `Users_WhenOtherTenant_ReturnsNotFound`, `Users_WhenReactivated_SignsInAgain`
 
 **Acceptance criteria**
 
@@ -40,6 +40,7 @@ users in my company so that access follows employment.
 2. **Given** an email already used in the company, **When** the administrator creates another user with it, **Then** the API returns 409 `DUPLICATE_EMAIL`. (`Users_WhenDuplicateEmail_ReturnsConflict`)
 3. **Given** a user who leaves, **When** the administrator deactivates them, **Then** sign-in is blocked, history is preserved and the change is audited. (`Users_WhenDeactivated_KeepsHistoryAndBlocksLogin`)
 4. **Given** a user id from another company, **When** the administrator edits it, **Then** the API returns 404. (`Users_WhenOtherTenant_ReturnsNotFound`)
+5. **Given** a deactivated user, **When** the administrator reactivates them, **Then** sign-in is restored, history is preserved and the change is audited. (`Users_WhenReactivated_SignsInAgain`)
 
 ## US-03 Server-side roles and own-record scope
 
@@ -118,11 +119,11 @@ English and their preferred language so that letters and search are correct.
 
 ## US-08 Record and renew documents
 
-**Epic:** EP-03 · **Persona:** Rahim, Fleet Manager · **Priority:** Must
+**Epic:** EP-04 · **Persona:** Rahim, Fleet Manager · **Priority:** Must
 **Statement:** As a fleet manager, I want to record a licence, registration or
 insurance and see its Dhaka status so that I know what expires next.
 **Value:** Renewal history and status make the expiry gate trustworthy.
-**Tests:** `Document_WhenRecorded_BecomesActive`, `Document_WhenExpiryBeforeIssue_Returns422`, `Document_WhenRenewed_SupersedesAndKeepsHistory`, `DocumentStatus_WhenEvaluatedInDhaka_ReturnsStatus`
+**Tests:** `Document_WhenRecorded_BecomesActive`, `Document_WhenExpiryBeforeIssue_Returns422`, `Document_WhenRenewed_SupersedesAndKeepsHistory`, `DocumentStatus_WhenEvaluatedInDhaka_ReturnsStatus`, `Document_WhenExpiryMissing_Returns422`, `Document_WhenIssueDateFuture_Returns422`, `Eligibility_WhenExpiryFuture_IsValid`
 
 **Acceptance criteria**
 
@@ -130,10 +131,13 @@ insurance and see its Dhaka status so that I know what expires next.
 2. **Given** an expiry before the issue date, **When** the document is saved, **Then** the API returns 422 and writes nothing. (`Document_WhenExpiryBeforeIssue_Returns422`)
 3. **Given** an active document, **When** a renewal is recorded, **Then** the renewal becomes active and the earlier document remains readable as superseded. (`Document_WhenRenewed_SupersedesAndKeepsHistory`)
 4. **Given** a requested instant, **When** status is computed, **Then** the result is valid, expiring within 30 days, expired or missing in Dhaka terms. (`DocumentStatus_WhenEvaluatedInDhaka_ReturnsStatus`)
+5. **Given** a missing or unparseable expiry, **When** the document is saved, **Then** the API returns 422 with the field errors and writes nothing. (`Document_WhenExpiryMissing_Returns422`)
+6. **Given** an issue date in the future, **When** the document is saved, **Then** the API returns 422 with the field errors and writes nothing. (`Document_WhenIssueDateFuture_Returns422`)
+7. **Given** a future expiry that is after the issue date, **When** the document is saved and read, **Then** it is accepted and remains valid. (`Eligibility_WhenExpiryFuture_IsValid`)
 
 ## US-09 Assignment refused for an expired document
 
-**Epic:** EP-04 · **Persona:** Rahim, Fleet Manager · **Priority:** Must
+**Epic:** EP-05 · **Persona:** Rahim, Fleet Manager · **Priority:** Must
 **Statement:** As a fleet manager, I want the API to refuse an assignment when a
 licence, registration or insurance is expired so that no unsafe truck leaves.
 **Value:** The graded item 01 is enforced before a trip exists.
@@ -154,7 +158,7 @@ licence, registration or insurance is expired so that no unsafe truck leaves.
 valid all day and a missing or invalid date to block so that the boundary is predictable.
 **Value:** The Dhaka boundary is the difference between a safe trip and a
 stranded truck.
-**Tests:** `Eligibility_WhenDocumentExpiresTodayDhaka_IsValid`, `Eligibility_WhenDocumentExpiredAtMidnightDhaka_IsBlocked`, `Eligibility_WhenExpiryMissing_IsBlockedAsInvalid`, `Eligibility_WhenExpiryNotAfterIssue_IsBlockedAsInvalid`, `Eligibility_WhenExpiryFuture_IsValid`, `Eligibility_WhenServerInUtc_EvaluatesInDhaka`
+**Tests:** `Eligibility_WhenDocumentExpiresTodayDhaka_IsValid`, `Eligibility_WhenDocumentExpiredAtMidnightDhaka_IsBlocked`, `Eligibility_WhenExpiryMissing_IsBlockedAsInvalid`, `Eligibility_WhenExpiryNotAfterIssue_IsBlockedAsInvalid`, `Eligibility_WhenIssueDateFuture_IsBlockedAsInvalid`, `Eligibility_WhenExpiryFuture_IsValid`, `Eligibility_WhenServerInUtc_EvaluatesInDhaka`
 
 **Acceptance criteria**
 
@@ -164,10 +168,11 @@ stranded truck.
 4. **Given** the server clock is UTC, **When** eligibility is checked, **Then** the decision uses the Dhaka date. (`Eligibility_WhenServerInUtc_EvaluatesInDhaka`)
 5. **Given** an expiry that is not after the issue date, **When** eligibility is checked, **Then** it is blocked as invalid. (`Eligibility_WhenExpiryNotAfterIssue_IsBlockedAsInvalid`)
 6. **Given** a document with an expiry in the future, **When** eligibility is checked, **Then** it is valid. (`Eligibility_WhenExpiryFuture_IsValid`)
+7. **Given** an issue date in the future, **When** eligibility is checked, **Then** it is blocked as invalid. (`Eligibility_WhenIssueDateFuture_IsBlockedAsInvalid`)
 
 ## US-11 Trip start re-checks eligibility
 
-**Epic:** EP-04 · **Persona:** Karim, Driver · **Priority:** Must
+**Epic:** EP-05 · **Persona:** Karim, Driver · **Priority:** Must
 **Statement:** As a driver, I want the start to re-check my documents so that a
 document that expired after assignment still stops the trip.
 **Value:** The gate exists twice because a document can expire between planning
@@ -182,7 +187,7 @@ and departure.
 
 ## US-12 One-call driver day
 
-**Epic:** EP-05 · **Persona:** Karim, Driver · **Priority:** Must
+**Epic:** EP-06 · **Persona:** Karim, Driver · **Priority:** Must
 **Statement:** As a driver, I want one call to return today's assignment, truck,
 documents and warnings so that I do not need several screens on a weak signal.
 **Value:** One call per screen is a product principle.
@@ -196,7 +201,7 @@ documents and warnings so that I do not need several screens on a weak signal.
 
 ## US-13 A retry never doubles a trip
 
-**Epic:** EP-05 · **Persona:** Karim, Driver · **Priority:** Must
+**Epic:** EP-06 · **Persona:** Karim, Driver · **Priority:** Must
 **Statement:** As a driver, I want a retried start to return the first result so
 that one trip is recorded.
 **Value:** The graded item 02 is the difference between a correct ledger and a
@@ -211,7 +216,7 @@ disputed invoice.
 
 ## US-14 Idempotency conflict and missing key
 
-**Epic:** EP-05 · **Persona:** Karim, Driver · **Priority:** Must
+**Epic:** EP-06 · **Persona:** Karim, Driver · **Priority:** Must
 **Statement:** As a driver, I want a reused key with different content refused so
 that an accidental overwrite cannot change a trip.
 **Value:** Replay and conflict are two sides of the same guarantee.
@@ -225,7 +230,7 @@ that an accidental overwrite cannot change a trip.
 
 ## US-15 Completion and versioning
 
-**Epic:** EP-05 · **Persona:** Karim, Driver · **Priority:** Must
+**Epic:** EP-06 · **Persona:** Karim, Driver · **Priority:** Must
 **Statement:** As a driver, I want a repeated completion to leave the first
 completion instant alone, and an old app version to fail clearly.
 **Value:** A stable completion time protects payroll and client billing.
@@ -239,7 +244,7 @@ completion instant alone, and an old app version to fail clearly.
 
 ## US-16 Author and validate a rule
 
-**Epic:** EP-06 · **Persona:** Nusrat, HR Officer · **Priority:** Must
+**Epic:** EP-07 · **Persona:** Nusrat, HR Officer · **Priority:** Must
 **Statement:** As an HR officer, I want to draft a rule and see every validation
 error at once so that I can fix it in one pass.
 **Value:** Rule authoring without a release is the core of graded item 04.
@@ -251,14 +256,16 @@ error at once so that I can fix it in one pass.
 2. **Given** a draft with several errors, **When** validation runs, **Then** every error is returned in one response. (`Rule_WhenDraftInvalid_ReturnsAllErrorsAtOnce`)
 3. **Given** an offset outside 0 to 180 or a cool-down outside 1 to 365, **When** validation runs, **Then** the field is named in a 422. (`Rule_WhenOffsetOrCoolDownOutOfRange_Returns422`)
 4. **Given** an unknown recipient role, **When** validation runs, **Then** the field is named in a 422. (`Rule_WhenRecipientRoleUnknown_Returns422`)
+5. **Given** a draft missing the English template or the Bangla template, **When** validation runs, **Then** every missing language is named and the rule cannot publish. (`Rule_WhenDraftInvalid_ReturnsAllErrorsAtOnce`)
+6. **Given** a warning rule, **When** the draft is saved, **Then** the document type is None and the conflict key has no null. (`Rule_WhenDraftValid_IsSaved`)
 
 ## US-17 Publish, conflict and versioning
 
-**Epic:** EP-06 · **Persona:** Nusrat, HR Officer · **Priority:** Must
+**Epic:** EP-07 · **Persona:** Nusrat, HR Officer · **Priority:** Must
 **Statement:** As an HR officer, I want to publish an immutable rule and be
 stopped from publishing a clashing one so that no letter is sent twice.
 **Value:** The conflict key and versioning are the duplicate defence.
-**Tests:** `RulePublish_WhenBanglaTemplateMissing_IsRefused`, `RulePublish_WhenConflictKeyExists_ReturnsConflict`, `Rule_WhenPublished_IsImmutableAndNewVersionIncrements`, `Rule_WhenDisabled_StopsEvaluationAndAudits`, `RulePublish_WhenTemplateUnapprovedBetweenSaveAndPublish_IsRefused`
+**Tests:** `RulePublish_WhenBanglaTemplateMissing_IsRefused`, `RulePublish_WhenEnglishTemplateMissing_IsRefused`, `RulePublish_WhenConflictKeyExists_ReturnsConflict`, `Rule_WhenPublished_IsImmutableAndNewVersionIncrements`, `Rule_WhenDisabled_StopsEvaluationAndAudits`, `RulePublish_WhenTemplateUnapprovedBetweenSaveAndPublish_IsRefused`
 
 **Acceptance criteria**
 
@@ -267,10 +274,13 @@ stopped from publishing a clashing one so that no letter is sent twice.
 3. **Given** a published rule, **When** an edit is attempted, **Then** it is refused; a change creates version n+1 and the earlier version stays readable. (`Rule_WhenPublished_IsImmutableAndNewVersionIncrements`)
 4. **Given** a published rule, **When** it is disabled with a reason, **Then** future evaluation stops and the disable is audited. (`Rule_WhenDisabled_StopsEvaluationAndAudits`)
 5. **Given** a template unapproved between save and publish, **When** publish re-validates, **Then** it is refused. (`RulePublish_WhenTemplateUnapprovedBetweenSaveAndPublish_IsRefused`)
+6. **Given** a rule missing the English template, **When** publish is attempted, **Then** it is refused and names the missing language. (`RulePublish_WhenEnglishTemplateMissing_IsRefused`)
+7. **Given** a published rule, **When** another rule tries to publish with the same event, document type, template code and either language key, **Then** the API returns 409 `RULE_CONFLICT` because both the English and the Bangla key are reserved. (`RulePublish_WhenConflictKeyExists_ReturnsConflict`)
+8. **Given** a warning rule, **When** it publishes, **Then** its document type is None and its conflict key contains no null. (`RulePublish_WhenConflictKeyExists_ReturnsConflict`)
 
 ## US-18 Bilingual, safe templates
 
-**Epic:** EP-06 · **Persona:** Nusrat, HR Officer · **Priority:** Must
+**Epic:** EP-07 · **Persona:** Nusrat, HR Officer · **Priority:** Must
 **Statement:** As an HR officer, I want English and Bangla templates with the same
 placeholders, rendered as text, so that a letter is correct in either language.
 **Value:** Graded item 06 is a safety property, not a formatting preference.
@@ -298,6 +308,8 @@ when a document is renewed so that drivers are warned once, not repeatedly.
 3. **Given** two drivers with the same rule and document type, **When** the rule fires, **Then** each receives a separate letter. (`RuleEvaluation_WhenDifferentDriver_SendsSeparateLetters`)
 4. **Given** ten evaluations on the same fire date, **When** all complete, **Then** exactly one letter exists for the episode. (`RuleEvaluation_WhenEvaluatedTenTimesOnFireDate_CreatesOneLetter`)
 5. **Given** the same document re-recorded with the same type, number and issue date, **When** the rule evaluates, **Then** no new episode is created and the existing letter or cool-down guard applies. (`RuleEvaluation_WhenDocumentRerecordedWithSameBusinessKey_DoesNotCreateNewEpisode`)
+6. **Given** an expiry letter, **When** its subject reference is formed, **Then** it is `DocumentType:DocumentNumber:IssueDate`, not a database row id, so a corrected re-record keeps the reference and a renewal creates a new one. (`RuleEvaluation_WhenDocumentRerecordedWithSameBusinessKey_DoesNotCreateNewEpisode`)
+7. **Given** the same driver, letter event and subject reference under a republished rule version, **When** the rule evaluates inside the cool-down, **Then** the letter is suppressed because the cool-down key spans rule versions. (`RuleEvaluation_WhenLetterInsideCoolDown_IsSuppressed`)
 
 ## US-20 Outbox retry, dead-letter and resend
 
@@ -408,18 +420,139 @@ command so that I can verify the submission quickly.
 4. **Given** the repository, **When** the linters run, **Then** there are zero findings. (`Lint_WhenRun_ReportsNothing`)
 5. **Given** the git history, **When** the secret scan runs, **Then** no password, key or token is found. (`SecretScan_WhenHistoryScanned_FindsNoSecret`)
 
+## US-27 Sign-in screen contract
+
+**Epic:** EP-01 · **Persona:** Farhana, Company Administrator · **Priority:** Must
+**Statement:** As a staff user, I want the sign-in screen to show a lockout or a
+deactivated account clearly and open the right home so that I can reach my work
+without guessing.
+**Value:** The first screen proves the API's access decisions in plain language.
+**Tests:** `Ui_SignIn_WhenLockedOut_ShowsLockoutMessage`, `Ui_SignIn_WhenDeactivated_ShowsMessage`, `Ui_SignIn_ShowsRoleHome`
+
+**Acceptance criteria**
+
+1. **Given** five failed sign-ins, **When** the sign-in screen shows the result, **Then** it shows the 15-minute lockout with the remaining time and does not reveal whether the email exists. (`Ui_SignIn_WhenLockedOut_ShowsLockoutMessage`)
+2. **Given** a deactivated account, **When** the user tries to sign in, **Then** the screen says the account is deactivated and offers no password retry loop. (`Ui_SignIn_WhenDeactivated_ShowsMessage`)
+3. **Given** valid credentials, **When** sign-in succeeds, **Then** the tokens are held in memory, the role home opens and the menu shows only allowed actions. (`Ui_SignIn_ShowsRoleHome`)
+
+## US-28 No self-deactivation
+
+**Epic:** EP-01 · **Persona:** Farhana, Company Administrator · **Priority:** Must
+**Statement:** As a company administrator, I want the system to stop me
+deactivating my own account so that I cannot lock myself out.
+**Value:** One guard against a one-click self-lockout.
+**Tests:** `Users_WhenDeactivatingSelf_IsRejected`
+
+**Acceptance criteria**
+
+1. **Given** an active user, **When** they try to deactivate their own account, **Then** the API returns 409 `SELF_DEACTIVATION_FORBIDDEN` and changes nothing. (`Users_WhenDeactivatingSelf_IsRejected`)
+2. **Given** the same attempt, **When** the user list is read, **Then** the account is still active and can still sign in. (`Users_WhenDeactivatingSelf_IsRejected`)
+3. **Given** a platform administrator inside a switched tenant, **When** they try to deactivate their own account there, **Then** the same 409 refusal applies. (`Users_WhenDeactivatingSelf_IsRejected`)
+
+## US-29 Last active company administrator
+
+**Epic:** EP-01 · **Persona:** Farhana, Company Administrator · **Priority:** Must
+**Statement:** As a company administrator, I want the company to keep at least one
+active company administrator so that administration never disappears.
+**Value:** The last administrator is the company's way back in.
+**Tests:** `Users_WhenDeactivatingLastCompanyAdmin_IsRejected`, `Users_WhenDeactivated_KeepsHistoryAndBlocksLogin`
+
+**Acceptance criteria**
+
+1. **Given** one active company administrator, **When** their deactivation is attempted, **Then** the API returns 409 `LAST_COMPANY_ADMIN` and changes nothing. (`Users_WhenDeactivatingLastCompanyAdmin_IsRejected`)
+2. **Given** one active company administrator, **When** their role is changed away from company administrator, **Then** the API returns 409 and changes nothing. (`Users_WhenDeactivatingLastCompanyAdmin_IsRejected`)
+3. **Given** two active company administrators, **When** one is deactivated, **Then** it succeeds, one active administrator remains and the change is audited. (`Users_WhenDeactivated_KeepsHistoryAndBlocksLogin`)
+
+## US-30 Tenant creation and listing
+
+**Epic:** EP-02 · **Persona:** Arif, Platform Administrator · **Priority:** Must
+**Statement:** As a platform administrator, I want to create and list client
+companies through the API so that I can onboard a company without a console screen.
+**Value:** Tenancy starts with a named, audited company, not a database edit.
+**Tests:** `Tenants_WhenPlatformAdminCreatesCompany_Succeeds`, `Tenants_WhenDuplicateCode_ReturnsConflict`, `Tenants_WhenNonPlatformCaller_ReturnsForbidden`
+
+**Acceptance criteria**
+
+1. **Given** a platform administrator, **When** they create a company with a unique code, **Then** the API returns 201, the company exists and the creation is audited. (`Tenants_WhenPlatformAdminCreatesCompany_Succeeds`)
+2. **Given** an existing company code, **When** another company uses it, **Then** the API returns 409 `DUPLICATE_TENANT_CODE` and writes nothing. (`Tenants_WhenDuplicateCode_ReturnsConflict`)
+3. **Given** a company administrator or any non-platform caller, **When** they call create or list, **Then** the API returns 403. (`Tenants_WhenNonPlatformCaller_ReturnsForbidden`)
+4. **Given** a platform administrator, **When** they list companies, **Then** the paged result contains every company and the call is audited. (`Tenants_WhenPlatformAdminCreatesCompany_Succeeds`)
+
+## US-31 Users screen
+
+**Epic:** EP-08 · **Persona:** Farhana, Company Administrator · **Priority:** Must
+**Statement:** As a company administrator, I want the Users screen to list, create,
+edit, deactivate and reactivate users and show the guard refusals inline so that
+access follows employment.
+**Value:** The console makes user administration usable without a terminal.
+**Tests:** `Ui_Users_CreatesEditsDeactivatesReactivates`, `Users_WhenDeactivatingSelf_IsRejected`, `Users_WhenDeactivatingLastCompanyAdmin_IsRejected`
+
+**Acceptance criteria**
+
+1. **Given** the Users screen, **When** the administrator lists and filters, **Then** every user in the company appears with role and active state. (`Ui_Users_CreatesEditsDeactivatesReactivates`)
+2. **Given** a new or returning user, **When** the administrator creates, edits the role, deactivates or reactivates, **Then** the list reflects each change and sign-in follows. (`Ui_Users_CreatesEditsDeactivatesReactivates`)
+3. **Given** an attempt to deactivate the signed-in account, **When** it is submitted, **Then** the `SELF_DEACTIVATION_FORBIDDEN` refusal appears inline and the row is unchanged. (`Users_WhenDeactivatingSelf_IsRejected`)
+4. **Given** an attempt to deactivate the last active company administrator, **When** it is submitted, **Then** the `LAST_COMPANY_ADMIN` refusal appears inline and the row is unchanged. (`Users_WhenDeactivatingLastCompanyAdmin_IsRejected`)
+
+## US-32 Fleet screens
+
+**Epic:** EP-08 · **Persona:** Rahim, Fleet Manager · **Priority:** Must
+**Statement:** As a fleet manager, I want the Vehicles, Drivers and Documents
+screens to show status and reject a bad date so that I can keep the fleet current.
+**Value:** The fleet screens put the document decision in front of the person who can fix it.
+**Tests:** `Ui_Vehicles_ShowsDocumentStatus`, `Ui_Drivers_ShowsLicenceStatusAndLanguage`, `Ui_Documents_RecordsAndShowsSuperseded`
+
+**Acceptance criteria**
+
+1. **Given** the Vehicles screen, **When** the fleet manager opens a vehicle, **Then** the registration and insurance status is visible and an expiring vehicle is obvious before dispatch. (`Ui_Vehicles_ShowsDocumentStatus`)
+2. **Given** the Drivers screen, **When** the fleet manager opens a driver, **Then** the Bangla and English names, licence status and preferred language are visible. (`Ui_Drivers_ShowsLicenceStatusAndLanguage`)
+3. **Given** the Documents screen, **When** a licence, registration or insurance is recorded or renewed, **Then** the active and superseded documents are visible. (`Ui_Documents_RecordsAndShowsSuperseded`)
+4. **Given** an invalid date, **When** the document is submitted, **Then** the screen shows the 422 field map and no document is added. (`Ui_Documents_RecordsAndShowsSuperseded`)
+
+## US-33 Dispatch and rules screens
+
+**Epic:** EP-08 · **Persona:** Rahim, Fleet Manager · **Priority:** Must
+**Statement:** As a fleet manager, I want the Dispatch screen to show the refusal
+inline, and my HR colleague needs the Rules screen to validate, publish and
+disable, so that both decisions are visible without a terminal.
+**Value:** Rahim and Nusrat can act on the API's decisions in the console.
+**Tests:** `Ui_Assignment_ShowsRefusalInline`, `Ui_Rules_ValidatesPublishesAndDisables`
+
+**Acceptance criteria**
+
+1. **Given** an expired or invalid document, **When** the fleet manager submits dispatch, **Then** the 409 refusal appears inline with the document, its expiry where one exists and the checked time. (`Ui_Assignment_ShowsRefusalInline`)
+2. **Given** valid documents, **When** the fleet manager submits dispatch, **Then** the assignment is created and its eligibility snapshot is visible. (`Ui_Assignment_ShowsRefusalInline`)
+3. **Given** a draft rule, **When** Nusrat the HR officer validates and publishes, **Then** every error is shown, the publish succeeds and the version history is visible. (`Ui_Rules_ValidatesPublishesAndDisables`)
+4. **Given** a conflicting rule or a missing language, **When** Nusrat publishes, **Then** the refusal appears inline and no version is created. (`Ui_Rules_ValidatesPublishesAndDisables`)
+
+## US-34 Dry run, letters and dashboard screens
+
+**Epic:** EP-08 · **Persona:** Nusrat, HR Officer · **Priority:** Must
+**Statement:** As an HR officer, I want the Dry run, Letters and Dashboard screens
+to show would-send, delivery history and dead letters so that I can act without a
+terminal; my fleet-manager colleague reads the same dashboard.
+**Value:** The console proves the preview, the letter and the exception are usable by a person.
+**Tests:** `Ui_DryRun_ShowsWouldSendAndSuppressed`, `Ui_Letters_ShowsBodyAndResends`, `Ui_Dashboard_ShowsExpiringPendingAndDeadLetters`
+
+**Acceptance criteria**
+
+1. **Given** a published rule and a date range, **When** HR runs the dry run, **Then** the screen shows would-send, suppressed and skipped with counts. (`Ui_DryRun_ShowsWouldSendAndSuppressed`)
+2. **Given** a suppressed candidate, **When** it is shown, **Then** its reason and lift date are visible and nothing was sent. (`Ui_DryRun_ShowsWouldSendAndSuppressed`)
+3. **Given** a dead letter, **When** HR opens Letters, **Then** the rendered body, delivery attempts, last error and resend action are visible. (`Ui_Letters_ShowsBodyAndResends`)
+4. **Given** the Dashboard, **When** Rahim the fleet manager opens it, **Then** expiring documents, pending letters and dead letters are visible as simple counts. (`Ui_Dashboard_ShowsExpiringPendingAndDeadLetters`)
+
 ## Story map by epic
 
 | Epic | Stories | Count |
 |---|---|---|
-| EP-01 Identity, sessions and access | US-01, US-02, US-03 | 3 |
-| EP-02 Tenancy, audit and isolation | US-04, US-05 | 2 |
-| EP-03 Fleet master data and documents | US-06, US-07, US-08 | 3 |
-| EP-04 Eligibility, assignment and dispatch gate | US-09, US-10, US-11 | 3 |
-| EP-05 Versioned mobile trips and idempotency | US-12, US-13, US-14, US-15 | 4 |
-| EP-06 Templates and rules as data | US-16, US-17, US-18 | 3 |
-| EP-07 Letters, cool-down and delivery | US-19, US-20, US-21 | 3 |
-| EP-08 Dry run, console and release quality | US-22, US-23, US-24, US-25, US-26 | 5 |
+| EP-01 Identity and users | US-01, US-02, US-03, US-27, US-28, US-29 | 6 |
+| EP-02 Tenancy and audit | US-04, US-05, US-30 | 3 |
+| EP-03 Fleet data | US-06, US-07 | 2 |
+| EP-04 Document eligibility | US-08, US-10 | 2 |
+| EP-05 Assignment gate and dispatch | US-09, US-11 | 2 |
+| EP-06 Mobile trips and idempotency | US-12, US-13, US-14, US-15 | 4 |
+| EP-07 Rules and letters | US-16, US-17, US-18, US-19, US-20, US-21 | 6 |
+| EP-08 Dry run, console and release quality | US-22, US-23, US-24, US-25, US-26, US-31, US-32, US-33, US-34 | 9 |
 
 ## Traceability to the graded six
 
@@ -432,10 +565,25 @@ command so that I can verify the submission quickly.
 | 05 Dry run sends nothing | US-22 | `DryRun_WhenRun_WritesNoLetterOutboxOrAttempt` |
 | 06 Templates are text, never code | US-18 | `TemplateRender_WhenScriptContent_IsEncodedNotExecuted` |
 
+US-27 to US-34 support the graded six through access, tenancy and console
+coverage. They add no seventh graded behaviour and do not change the six rows
+above.
+
+## Revision note
+
+**2026-12-13.** Version 1.1 adds US-27 to US-34 for the sign-in screen, the two
+user-administration guards, tenant creation and listing, and the ten console
+screens. It adds reactivation to US-02 and the D-01, D-02 and D-03 criteria to
+US-08, US-10, US-16, US-17 and US-19. Every new story is Must, and each has at
+least three criteria with a refusal or edge case and a Tests line. Existing story
+and test IDs are unchanged. The story map now has 34 stories: EP-01 six, EP-02
+three, EP-03 two, EP-04 two, EP-05 two, EP-06 four, EP-07 six and EP-08 nine.
+
 ## Approval
 
 | Gate | Approver | Date |
 |---|---|---|
 | User stories | Fuad Hasan, under the initial standing instruction to run inception | 2026-12-11 |
+| Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Sofia

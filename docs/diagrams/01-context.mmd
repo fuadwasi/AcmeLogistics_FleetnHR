@@ -1,0 +1,8 @@
+flowchart LR
+    Console["Angular console"] --> Api["ASP.NET Core API"]
+    Phone["Driver phone client"] --> Api
+    Swagger["Swagger UI"] --> Api
+    Api --> Db[("SQL Server 2022")]
+    Api --> Dispatcher["Outbox dispatcher"]
+    Dispatcher --> Mail["SMTP relay or capture server"]
+    Api --> Health["Health endpoints"]

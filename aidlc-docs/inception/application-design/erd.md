@@ -2,8 +2,8 @@
 
 **Project:** Project 3 - Acme Logistics Fleet and HR Letters
 **Document:** Entity relationship diagram and schema contract
-**Version:** 1.0
-**Date:** 2026-12-11
+**Version:** 1.1
+**Date:** 2026-12-13
 **Status:** Approved for design
 **Owner:** Fuad Hasan, learner
 
@@ -245,19 +245,19 @@ idempotency record belongs to one actor, and an audit entry names one actor.
 
 | Table | Purpose | Primary and unique keys | Notes |
 |---|---|---|---|
-| `TENANT` | Client company | `Id`; `Code` unique | Three seeded companies |
+| `TENANT` | Client company | `Id`; `Code` unique | Three seeded companies; platform-admin create and list, audited |
 | `USER` | Login identity | `Id`; `TenantId, Email` unique | Deactivated, never deleted |
 | `REFRESH_TOKEN` | Session rotation | `Id`; token hash indexed | Raw token never stored |
 | `DRIVER` | Person who drives | `Id`; `TenantId, Code` unique; `TenantId, LicenceNumber` unique among active | English and Bangla names |
 | `VEHICLE` | Truck | `Id`; `TenantId, Registration` unique | Active flag |
-| `DOCUMENT` | Licence, registration or insurance | `Id`; one active per owner and type | Expiry after issue; renewal supersedes |
+| `DOCUMENT` | Licence, registration or insurance | `Id`; one active per owner and type | Issue date not in the future (application); expiry after issue; future expiry valid; renewal supersedes |
 | `TRIP` | Planned journey | `Id`; `TenantId, Reference` unique | Status machine; UTC instants |
 | `ASSIGNMENT` | Driver and vehicle on a trip | `Id`; one active per trip | Eligibility snapshot |
 | `LETTER_TEMPLATE` | Plain-text template | `Id`; `TenantId, Code, Language, Version` unique | Approved before use |
 | `LETTER_RULE` | Versioned rule | `Id`; `TenantId, RuleKey, Version` unique | Immutable once published |
-| `LETTER_RULE_CONFLICT_KEY` | Published conflict reservation | `Id`; `TenantId, EventType, DocumentType, TemplateCode, Language` unique where active | One row per required language |
-| `LETTER` | Rendered issuance | `Id`; `TenantId, DriverId, RuleKey, SubjectReference` unique | Immutable |
-| `LETTER_SUPPRESSION` | Recorded suppression | `Id` | Driver, letter event, subject reference, reason and lift date |
+| `LETTER_RULE_CONFLICT_KEY` | Published conflict reservation | `Id`; `TenantId, EventType, DocumentType, TemplateCode, Language` unique where active | One active row per required language; both English and Bangla; warning rules use None |
+| `LETTER` | Rendered issuance | `Id`; `TenantId, DriverId, RuleKey, SubjectReference` unique | Immutable; carries `EventType` and the subject reference |
+| `LETTER_SUPPRESSION` | Recorded suppression | `Id` | Carries `EventType`; cool-down key of driver, letter event and subject reference across rule versions; reason and lift date |
 | `OUTBOX_MESSAGE` | Delivery queue | `Id` | Attempts, last error, next attempt |
 | `IDEMPOTENCY_RECORD` | Mobile replay store | `Id`; `TenantId, ActorId, Key` unique | Request hash and stored response |
 | `AUDIT_ENTRY` | Change history | `Id` | Append-only |
@@ -269,15 +269,17 @@ idempotency record belongs to one actor, and an audit entry names one actor.
 | Tenant ownership | Every tenant-owned row has `TenantId NOT NULL` |
 | Cross-tenant reference | A child row's `TenantId` must equal its parent's; enforced by application and RLS |
 | Document owner | Exactly one of `DriverId` and `VehicleId` is set; a licence requires `DriverId`; registration and insurance require `VehicleId` |
-| Document expiry | `ExpiryDate` is required and greater than `IssueDate` |
+| Document expiry | `IssueDate` is not in the future, enforced in application validation in Dhaka; `ExpiryDate` is required and greater than `IssueDate`; a future expiry is valid; a missing or unparseable expiry is rejected at write. The database `CHECK` is deterministic, contains no `GETUTCDATE()` and no clock function, and there is no trigger. |
 | Active document | At most one active document per owner and `DocumentType` |
+| Tenant provisioning | Platform-admin create and list; `Code` unique; the `TENANT` write and its audit row commit in one transaction; duplicate code returns 409 `DUPLICATE_TENANT_CODE` |
 | Assignment | `TripId`, `DriverId` and `VehicleId` belong to the same tenant; at most one active assignment per trip |
 | Published rule | A row with status `Published` is never updated except to disable; `LanguagePolicy` is fixed to `DriverPreferred` |
 | Rule document type | `DocumentType` is Licence, Registration, Insurance or None; warning rules use None |
 | Rule version | `TenantId, RuleKey, Version` unique |
-| Conflict key | Active rows unique on `TenantId, EventType, DocumentType, TemplateCode, Language` |
-| Letter | Unique on `TenantId, DriverId, RuleKey, SubjectReference` |
-| Suppression | Indexed on `TenantId, DriverId, EventType, SubjectReference` for the cool-down |
+| Conflict key | Active rows unique on `TenantId, EventType, DocumentType, TemplateCode, Language`; every published rule reserves one English and one Bangla row; warning rules use `DocumentType = None` |
+| Letter | Unique on the exact-rule key `TenantId, DriverId, RuleKey, SubjectReference`; carries `EventType` and the subject reference |
+| Letter subject reference | `DocumentType:DocumentNumber:IssueDate`, never the database row id |
+| Suppression | Cool-down key on `TenantId, DriverId, EventType, SubjectReference`; carries `Reason`, `LiftDate` and `EvaluatedAtUtc` |
 | Idempotency | Unique on `TenantId, ActorId, Key` |
 | Audit | No update or delete grant for the application role |
 | Time | All `datetime2` columns are UTC |
@@ -300,9 +302,9 @@ idempotency record belongs to one actor, and an audit entry names one actor.
 | `IX_Rule_Tenant_RuleKey_Version` | `LETTER_RULE` | `TenantId, RuleKey, Version` unique | Version history |
 | `IX_RuleConflict_Active` | `LETTER_RULE_CONFLICT_KEY` | `TenantId, EventType, DocumentType, TemplateCode, Language` unique filtered | Publish conflict |
 | `IX_Letter_Tenant_Driver_Rule_Subject` | `LETTER` | `TenantId, DriverId, RuleKey, SubjectReference` unique | One letter per episode |
-| `IX_Letter_Tenant_Driver_Event_Subject` | `LETTER` | `TenantId, DriverId, EventType, SubjectReference` | Cool-down check |
+| `IX_Letter_Tenant_Driver_Event_Subject` | `LETTER` | `TenantId, DriverId, EventType, SubjectReference, IssuedAtUtc` | Cool-down check and window |
 | `IX_Letter_Tenant_Issued` | `LETTER` | `TenantId, IssuedAtUtc` | Letter list |
-| `IX_LetterSuppression_Tenant_Driver_Event_Subject` | `LETTER_SUPPRESSION` | `TenantId, DriverId, EventType, SubjectReference` | Cool-down check |
+| `IX_LetterSuppression_Tenant_Driver_Event_Subject` | `LETTER_SUPPRESSION` | `TenantId, DriverId, EventType, SubjectReference` INCLUDE `LiftDate, EvaluatedAtUtc, Reason, RuleKey` | Cool-down and dry-run lift date |
 | `IX_Outbox_Tenant_Status_NextAttempt` | `OUTBOX_MESSAGE` | `TenantId, Status, NextAttemptUtc` | Dispatcher claim |
 | `IX_Idempotency_Tenant_Actor_Key` | `IDEMPOTENCY_RECORD` | `TenantId, ActorId, Key` unique | Replay |
 | `IX_Audit_Tenant_Occurred` | `AUDIT_ENTRY` | `TenantId, OccurredUtc` | Audit query |
@@ -319,6 +321,9 @@ Row-level security is the second isolation layer after the EF Core query filter.
 | Platform admin switch | Sets a different tenant context only after the audited switch |
 | Bypass | Only a migration or maintenance principal may bypass; the application role may not |
 
+`TENANT` is the tenant root and is not covered by a tenant RLS policy. Access is
+restricted by the platform-admin policy, and every create or list is audited.
+
 ## 6. Migration parity checklist
 
 Before the first migration is accepted, compare it with this ERD.
@@ -329,9 +334,13 @@ Before the first migration is accepted, compare it with this ERD.
 | Primary keys | Every table has a `uniqueidentifier` primary key |
 | Foreign keys | Every relationship in section 1 has a foreign key with the stated delete behaviour |
 | Unique indexes | Every unique key in section 2 exists |
-| Filtered indexes | Conflict key and one-letter key are filtered correctly |
-| Check constraints | Document owner and expiry; assignment tenant consistency |
-| Row-level security | One policy on every tenant-owned table |
+| Filtered indexes | The conflict key is filtered to active rows; the one-letter key is a plain unique index |
+| Check constraints | Document owner and expiry; assignment tenant consistency. The document expiry check is deterministic and contains no clock function. |
+| D-01 document dates | `DOCUMENT` has `IssueDate`, `ExpiryDate`, `Number` and `IsActive`; `CHECK (ExpiryDate > IssueDate)`; a future issue date is rejected by the application; no `GETUTCDATE()`, no clock function, no `CreatedAtUtc` comparison and no trigger |
+| D-02 bilingual conflict | `LETTER_RULE_CONFLICT_KEY` has one active row per required language; unique on `TenantId, EventType, DocumentType, TemplateCode, Language`; warning rules use `DocumentType = None` |
+| D-03 letter keys | `LETTER` and `LETTER_SUPPRESSION` both carry `EventType`; exact-rule unique key on `TenantId, DriverId, RuleKey, SubjectReference`; cool-down index includes `IssuedAtUtc`; suppression index includes `LiftDate`, `EvaluatedAtUtc`, `Reason` and `RuleKey` |
+| TENANT write | Platform-admin create and list; `Code` unique; the `TENANT` write and its audit row commit in one transaction; duplicate code returns 409 |
+| Row-level security | One policy on every tenant-owned table; `TENANT` is the root and is guarded by the platform-admin policy |
 | Seed | Three companies, roles, 80 vehicles, 110 drivers, documents, templates, rules |
 | Types | `nvarchar` user text, `datetime2(3)` UTC, `rowversion` mutable aggregates |
 | No drift | No column, index or constraint exists only in code or only in the ERD |
@@ -349,10 +358,33 @@ Before the first migration is accepted, compare it with this ERD.
 | Letter | OutboxMessage | Restrict; messages are kept |
 | User | AuditEntry | Restrict; actor is nullable for system events |
 
-## 8. Approval
+## 8. Revision note
+
+**2026-12-13.** Version 1.1 records the corrected decisions in the schema.
+
+- **D-01.** `DOCUMENT` carries `IssueDate`, `ExpiryDate`, `Number` and `IsActive`.
+  The migration keeps the deterministic `CHECK (ExpiryDate > IssueDate)`. A
+  future issue date is rejected in application validation in Dhaka with 422; no
+  clock function, `CreatedAtUtc` comparison or trigger is used. A future expiry
+  is valid, and eligibility fails closed for a legacy invalid row.
+- **D-02.** `LETTER_RULE_CONFLICT_KEY` has one active row per required language
+  and is unique on `TenantId, EventType, DocumentType, TemplateCode, Language`.
+  Every published rule reserves both English and Bangla; a warning rule uses
+  `DocumentType = None`.
+- **D-03.** `LETTER` and `LETTER_SUPPRESSION` both carry `EventType`. The
+  exact-rule unique key remains `TenantId, DriverId, RuleKey, SubjectReference`.
+  The cool-down index includes `IssuedAtUtc`; the suppression index includes
+  `LiftDate`, `EvaluatedAtUtc`, `Reason` and `RuleKey`.
+
+Tenant provisioning is added to the table contract and the parity checklist. The
+16-table contract, keys, indexes, row-level security and migration parity are
+aligned; no table was added or removed.
+
+## 9. Approval
 
 | Gate | Approver | Date |
 |---|---|---|
 | ERD and schema contract | Fuad Hasan, under the initial standing instruction to run inception | 2026-12-11 |
+| Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Winston

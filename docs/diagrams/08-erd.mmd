@@ -1,0 +1,217 @@
+erDiagram
+    TENANT {
+        uniqueidentifier Id PK
+        nvarchar Code UK
+        nvarchar Name
+        nvarchar DefaultLanguage
+        datetime2 CreatedAtUtc
+    }
+    USER {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        nvarchar Email
+        nvarchar PasswordHash
+        nvarchar Role
+        bit IsActive
+        datetime2 CreatedAtUtc
+    }
+    REFRESH_TOKEN {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        uniqueidentifier UserId FK
+        nvarchar TokenHash
+        datetime2 ExpiresAtUtc
+        datetime2 RevokedAtUtc
+    }
+    DRIVER {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        nvarchar Code
+        nvarchar NameEn
+        nvarchar NameBn
+        nvarchar Phone
+        nvarchar Email
+        nvarchar LicenceNumber
+        nvarchar PreferredLanguage
+        bit IsActive
+        rowversion RowVersion
+    }
+    VEHICLE {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        nvarchar Registration
+        nvarchar Make
+        nvarchar Model
+        int Year
+        bit IsActive
+        rowversion RowVersion
+    }
+    DOCUMENT {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        uniqueidentifier DriverId FK
+        uniqueidentifier VehicleId FK
+        nvarchar DocumentType
+        nvarchar Number
+        date IssueDate
+        date ExpiryDate
+        bit IsActive
+        uniqueidentifier SupersededById FK
+        datetime2 CreatedAtUtc
+    }
+    TRIP {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        nvarchar Reference
+        nvarchar Status
+        datetime2 PlannedStartUtc
+        datetime2 PlannedEndUtc
+        datetime2 StartedAtUtc
+        datetime2 CompletedAtUtc
+        rowversion RowVersion
+    }
+    ASSIGNMENT {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        uniqueidentifier TripId FK
+        uniqueidentifier DriverId FK
+        uniqueidentifier VehicleId FK
+        datetime2 CheckedAtUtc
+        nvarchar EligibilitySnapshot
+        nvarchar Status
+        datetime2 CreatedAtUtc
+        datetime2 CancelledAtUtc
+    }
+    LETTER_TEMPLATE {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        nvarchar Code
+        nvarchar Language
+        int Version
+        nvarchar SubjectTemplate
+        nvarchar BodyTemplate
+        bit IsApproved
+        uniqueidentifier ApprovedByUserId FK
+        datetime2 ApprovedAtUtc
+    }
+    LETTER_RULE {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        uniqueidentifier RuleKey
+        int Version
+        nvarchar Name
+        nvarchar EventType
+        nvarchar DocumentType
+        nvarchar Direction
+        int OffsetDays
+        int CoolDownDays
+        nvarchar TemplateCode
+        nvarchar LanguagePolicy
+        nvarchar RecipientRoles
+        nvarchar Status
+        uniqueidentifier CreatedByUserId FK
+        datetime2 PublishedAtUtc
+        datetime2 DisabledAtUtc
+        nvarchar DisableReason
+    }
+    LETTER_RULE_CONFLICT_KEY {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        uniqueidentifier RuleId FK
+        nvarchar EventType
+        nvarchar DocumentType
+        nvarchar TemplateCode
+        nvarchar Language
+        bit IsActive
+    }
+    LETTER {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        uniqueidentifier DriverId FK
+        uniqueidentifier RuleId FK
+        uniqueidentifier RuleKey
+        nvarchar EventType
+        nvarchar SubjectReference
+        nvarchar Language
+        nvarchar Subject
+        nvarchar Body
+        nvarchar Status
+        datetime2 IssuedAtUtc
+        uniqueidentifier CreatedByUserId FK
+    }
+    LETTER_SUPPRESSION {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        uniqueidentifier DriverId FK
+        uniqueidentifier RuleId FK
+        uniqueidentifier RuleKey
+        nvarchar EventType
+        nvarchar SubjectReference
+        nvarchar Reason
+        date LiftDate
+        datetime2 EvaluatedAtUtc
+    }
+    OUTBOX_MESSAGE {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        uniqueidentifier LetterId FK
+        nvarchar RecipientRole
+        nvarchar RecipientEmail
+        nvarchar Subject
+        nvarchar Body
+        nvarchar Status
+        int Attempts
+        datetime2 NextAttemptUtc
+        nvarchar LastError
+        datetime2 SentAtUtc
+        rowversion RowVersion
+    }
+    IDEMPOTENCY_RECORD {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        uniqueidentifier ActorId FK
+        nvarchar Key
+        nvarchar RequestHash
+        nvarchar Method
+        nvarchar Path
+        int ResponseStatus
+        nvarchar ResponseBody
+        datetime2 CreatedAtUtc
+        datetime2 ExpiresAtUtc
+    }
+    AUDIT_ENTRY {
+        uniqueidentifier Id PK
+        uniqueidentifier TenantId FK
+        uniqueidentifier ActorId FK
+        nvarchar Entity
+        uniqueidentifier EntityId
+        nvarchar Action
+        nvarchar BeforeValue
+        nvarchar AfterValue
+        nvarchar CorrelationId
+        datetime2 OccurredUtc
+    }
+
+    TENANT ||--o{ USER : "owns"
+    USER ||--o{ REFRESH_TOKEN : "has"
+    TENANT ||--o{ DRIVER : "owns"
+    TENANT ||--o{ VEHICLE : "owns"
+    DRIVER ||--o{ DOCUMENT : "holds"
+    VEHICLE ||--o{ DOCUMENT : "holds"
+    TENANT ||--o{ TRIP : "owns"
+    TRIP ||--o| ASSIGNMENT : "has active"
+    DRIVER ||--o{ ASSIGNMENT : "drives"
+    VEHICLE ||--o{ ASSIGNMENT : "is used"
+    TENANT ||--o{ LETTER_TEMPLATE : "owns"
+    TENANT ||--o{ LETTER_RULE : "owns"
+    LETTER_RULE ||--o{ LETTER_RULE_CONFLICT_KEY : "reserves"
+    LETTER_RULE ||--o{ LETTER : "issues"
+    DRIVER ||--o{ LETTER : "receives"
+    LETTER ||--o{ OUTBOX_MESSAGE : "queues"
+    TENANT ||--o{ LETTER_SUPPRESSION : "records"
+    LETTER_RULE ||--o{ LETTER_SUPPRESSION : "suppresses"
+    DRIVER ||--o{ LETTER_SUPPRESSION : "for"
+    TENANT ||--o{ IDEMPOTENCY_RECORD : "scopes"
+    USER ||--o{ IDEMPOTENCY_RECORD : "writes"
+    TENANT ||--o{ AUDIT_ENTRY : "records"
+    USER ||--o{ AUDIT_ENTRY : "acts"

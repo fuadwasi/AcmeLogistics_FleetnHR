@@ -2,8 +2,8 @@
 
 **Project:** Project 3 - Acme Logistics Fleet and HR Letters
 **Document:** Consolidated application design
-**Version:** 1.0
-**Date:** 2026-12-11
+**Version:** 1.1
+**Date:** 2026-12-13
 **Status:** Approved for design
 **Owner:** Fuad Hasan, learner
 
@@ -93,16 +93,26 @@ fundamentally about correctness.
 | Check | Status |
 |---|---|
 | Requirements and stories consistent | Yes |
-| Architecture with six diagrams and text fallbacks | Yes |
+| Architecture with seven diagrams and text fallbacks | Yes |
 | ERD with keys, indexes, RLS and migration parity | Yes |
+| Corrected decisions D-01, D-02 and D-03 accepted | Yes |
 | Components, methods, services and dependencies | Yes |
 | Every graded behaviour traced to a design element | Yes |
 | No feature code written before this gate | Yes |
 
-## 8. Approval
+## 8. Revision note
+
+**2026-12-13.** Version 1.1 aligns the consolidated design with
+`architecture.md` and `erd.md` Version 1.1: D-01 document dates, D-02 bilingual
+conflict keys and warning `DocumentType = None`, and D-03 letter `EventType`,
+exact-rule key and cool-down index. It records seven Mermaid diagrams, the
+34-story and 127-checkpoint set, and the Application Design gate approval.
+
+## 9. Approval
 
 | Gate | Approver | Date |
 |---|---|---|
 | Application design | Fuad Hasan, under the initial standing instruction to run inception | 2026-12-11 |
+| Decision correction and design gate | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Winston

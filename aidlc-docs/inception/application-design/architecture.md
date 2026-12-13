@@ -2,8 +2,8 @@
 
 **Project:** Project 3 - Acme Logistics Fleet and HR Letters
 **Document:** Application architecture
-**Version:** 1.0
-**Date:** 2026-12-11
+**Version:** 1.1
+**Date:** 2026-12-13
 **Status:** Approved for design
 **Owner:** Fuad Hasan, learner
 **Design gate:** Required before any feature code
@@ -109,8 +109,8 @@ sequenceDiagram
     E->>E: Convert instant to Asia/Dhaka
     E->>D: Load active licence, registration and insurance
     D-->>E: expiry dates and statuses
-    alt missing or expired
-        E-->>A: Blocked with document details
+    alt missing, unparseable, not after issue, future issue or expired
+        E-->>A: Blocked with document details and the invalid case
         A-->>C: 409 DOCUMENT_EXPIRED problem details
     else all valid
         E-->>A: Eligible snapshot
@@ -122,9 +122,11 @@ sequenceDiagram
 
 Text fallback: the console posts an assignment. The API resolves company and
 role from the token, converts the planned start to Dhaka, loads the active
-licence, registration and insurance, and either returns 409 with the failing
-document or writes the assignment, its eligibility snapshot and the audit row in
-one transaction and returns 201.
+licence, registration and insurance, and checks the dates under D-01: a future
+expiry is valid; a missing or unparseable expiry, an expiry not after the issue
+date, or a future issue date is invalid. It either returns 409 with the failing
+document and the invalid case, or writes the assignment, its eligibility snapshot
+and the audit row in one transaction and returns 201.
 
 ## 6. Idempotent trip start sequence
 
@@ -196,6 +198,14 @@ classDiagram
         +string Role
         +bool IsActive
     }
+    class RefreshToken {
+        +Guid Id
+        +Guid TenantId
+        +Guid UserId
+        +string TokenHash
+        +DateTime ExpiresAtUtc
+        +DateTime RevokedAtUtc
+    }
     class Driver {
         +Guid Id
         +Guid TenantId
@@ -213,10 +223,14 @@ classDiagram
     class Document {
         +Guid Id
         +Guid TenantId
+        +Guid DriverId
+        +Guid VehicleId
         +string DocumentType
-        +Guid OwnerId
+        +string Number
+        +DateOnly IssueDate
         +DateOnly ExpiryDate
         +bool IsActive
+        +Guid SupersededById
     }
     class Trip {
         +Guid Id
@@ -249,14 +263,39 @@ classDiagram
         +int OffsetDays
         +int CoolDownDays
     }
+    class LetterRuleConflictKey {
+        +Guid Id
+        +Guid TenantId
+        +Guid RuleId
+        +string EventType
+        +string DocumentType
+        +string TemplateCode
+        +string Language
+        +bool IsActive
+    }
     class Letter {
         +Guid Id
         +Guid TenantId
         +Guid DriverId
+        +Guid RuleId
         +Guid RuleKey
+        +string EventType
         +string SubjectReference
         +string Language
         +string Status
+        +Guid CreatedByUserId
+    }
+    class LetterSuppression {
+        +Guid Id
+        +Guid TenantId
+        +Guid DriverId
+        +Guid RuleId
+        +Guid RuleKey
+        +string EventType
+        +string SubjectReference
+        +string Reason
+        +DateOnly LiftDate
+        +DateTime EvaluatedAtUtc
     }
     class OutboxMessage {
         +Guid Id
@@ -282,6 +321,7 @@ classDiagram
         +DateTime OccurredUtc
     }
     Tenant "1" --> "*" User
+    User "1" --> "*" RefreshToken
     Tenant "1" --> "*" Driver
     Tenant "1" --> "*" Vehicle
     Driver "1" --> "*" Document
@@ -293,16 +333,24 @@ classDiagram
     Tenant "1" --> "*" LetterTemplate
     Tenant "1" --> "*" LetterRule
     LetterTemplate "1" --> "*" LetterRule
+    LetterRule "1" --> "*" LetterRuleConflictKey
     Letter "*" --> "1" LetterRule
     Letter "1" --> "*" OutboxMessage
+    Driver "1" --> "*" LetterSuppression
+    LetterRule "1" --> "*" LetterSuppression
+    Tenant "1" --> "*" LetterSuppression
     Tenant "1" --> "*" AuditEntry
 ```
 
 Text fallback: a tenant owns users, drivers, vehicles, trips, templates, rules,
-letters and audit entries. A driver and a vehicle each own documents. A trip has
-zero or one active assignment, which references one driver and one vehicle. A
-letter template family feeds rules; a letter references one rule version and one
-driver; an outbox message belongs to one letter.
+conflict keys, letters, suppressions and audit entries. A user has refresh
+tokens. A driver and a vehicle each own documents. A trip has zero or one active
+assignment, which references one driver and one vehicle. A letter template family
+feeds rules; a published rule reserves one conflict key per language and issues
+letters and suppressions. A letter carries its `EventType` and subject reference
+and references one rule version and one driver; an outbox message belongs to one
+letter. A suppression records the driver, rule, event, subject reference, reason
+and lift date.
 
 ## 9. Tenancy and security architecture
 
@@ -314,6 +362,7 @@ driver; an outbox message belongs to one letter.
 | Object scope | Per-route check that the record belongs to the caller's company; driver own-record filter |
 | Foreign identifier | 404 with a generic problem body |
 | Platform admin | Explicit switch endpoint, audit row, scoped connection |
+| Tenant provisioning | Platform admin creates and lists tenants through `POST /api/v1/tenants` and `GET /api/v1/tenants`; platform-admin only, audited, duplicate code returns 409 `DUPLICATE_TENANT_CODE`; the `TENANT` write and its audit row commit in one transaction; no companies console screen |
 | Authentication | Identity adaptive hashing, 15-minute JWT, 7-day rotating refresh, logout revocation, lockout |
 | Roles | Server-side policies for platform admin, company admin, fleet manager, HR officer, driver |
 | Console | Hides actions for convenience only; server still enforces |
@@ -338,14 +387,18 @@ driver; an outbox message belongs to one letter.
 
 ## 11. Letter and outbox architecture
 
-1. The rule evaluator selects subjects whose fire date has arrived and which
-   have no letter for the episode.
-2. It checks the cool-down and records a suppression with a reason and a lift
-   date if the episode is inside the window.
-3. It renders the approved template in the driver's language using a whitelist
-   substitution.
-4. It writes the immutable letter, the outbox rows and the audit row in one
-   transaction.
+1. The rule evaluator selects subjects whose fire date has arrived. The
+   exact-rule unique key of company, driver, rule lineage and subject reference
+   is the primary duplicate guard.
+2. It checks the cool-down key of company, driver, letter event and subject
+   reference across rule versions, and records a suppression with a reason and a
+   lift date if the episode is inside the window.
+3. Every rule requires approved English and Bangla templates; a warning rule
+   uses document type None. It renders the approved template in the driver's
+   preferred language using a whitelist substitution, with no silent fallback.
+4. It writes the immutable letter, carrying its `EventType` and the subject
+   reference `DocumentType:DocumentNumber:IssueDate`, the outbox rows and the
+   audit row in one transaction.
 5. The dispatcher claims a batch with row locks, sends through the SMTP adapter,
    and records success or failure.
 6. A failure schedules the next attempt at 1, 5, 15 and 60 minutes and then 6
@@ -388,6 +441,14 @@ the migrations table by table. A mismatch is a defect.
 `TenantId` first in composite indexes, Unicode-safe collation, insert-only audit
 permissions.
 
+**Decision-driven schema rules.**
+
+| Decision | Schema rule |
+|---|---|
+| D-01 | `DOCUMENT` carries `IssueDate`, `ExpiryDate`, `Number` and `IsActive`. The migration keeps the deterministic `CHECK (ExpiryDate > IssueDate)`. A future `IssueDate` is rejected by application validation in Dhaka with 422; there is no `GETUTCDATE()` in a check constraint, no `CreatedAtUtc` comparison and no trigger. Eligibility fails closed for a legacy row with an invalid date. A future expiry is valid. |
+| D-02 | `LETTER_RULE_CONFLICT_KEY` has one active row per required language and is unique on `TenantId, EventType, DocumentType, TemplateCode, Language`. Every published rule reserves both the English and the Bangla key. A warning rule uses `DocumentType = None`. |
+| D-03 | `LETTER` and `LETTER_SUPPRESSION` both carry `EventType`. The exact-rule unique key is `TenantId, DriverId, RuleKey, SubjectReference`. The cool-down lookup uses `TenantId, DriverId, EventType, SubjectReference, IssuedAtUtc`; the suppression lookup uses the same key with `LiftDate`, `EvaluatedAtUtc`, `Reason` and `RuleKey` included. |
+
 ## 14. Deployment view
 
 ```mermaid
@@ -411,9 +472,9 @@ to the SQL Server container and to an SMTP relay or a local capture server.
 
 | Decision | Where enforced |
 |---|---|
-| D-01 expiry boundary | Domain Dhaka date helper, eligibility service, boundary tests |
-| D-02 rule validation and conflict | Application rule validator, conflict key table, publish use case |
-| D-03 cool-down and same letter | Letter unique key, suppression check, episode key |
+| D-01 expiry boundary | Document `IssueDate`, `ExpiryDate`, `Number` and `IsActive`; application rejects a future `IssueDate` in Dhaka with 422; deterministic `CHECK (ExpiryDate > IssueDate)`; a future expiry is valid; eligibility fails closed |
+| D-02 rule validation and conflict | Application rule validator; approved English and Bangla templates; conflict key reserved for both languages; warning rules with `DocumentType = None`; publish use case |
+| D-03 cool-down and same letter | Subject reference `DocumentType:DocumentNumber:IssueDate`; `EventType` on `LETTER` and `LETTER_SUPPRESSION`; cool-down key across rule versions; exact-rule unique key |
 | D-04 fire date and weekend | Evaluation query, Dhaka calendar, working-day helper |
 | D-05 mobile versioning | Route segment, 404 for unknown version |
 | D-06 idempotency | Mobile filter, idempotency store, replay and conflict |
@@ -434,16 +495,41 @@ to the SQL Server container and to an SMTP relay or a local capture server.
 - [x] Assignment eligibility sequence shows the Dhaka boundary and 409.
 - [x] Idempotent start sequence shows replay and conflict.
 - [x] Trip lifecycle shows refused transitions.
-- [x] Domain model covers tenant, driver, vehicle, document, trip, assignment,
-      rule, template and letter.
+- [x] Domain model covers tenant, user, refresh token, driver, vehicle, document,
+      trip, assignment, rule, template, letter, suppression and conflict key.
 - [x] ERD is in `erd.md` and will be matched to the first migration.
 - [x] Module boundaries, security, audit, delivery and NFR tactics are stated.
 - [x] SQL Server choice and migration strategy are stated.
+- [x] D-01 document dates: future issue date rejected in application, deterministic expiry check, no clock function, no trigger.
+- [x] D-02 bilingual templates, both-language conflict key and warning document type None.
+- [x] D-03 `EventType` on both letter tables, exact-rule unique key and cool-down index.
+- [x] Tenant provisioning is platform-admin only, audited and has no console screen.
 
-## 17. Approval
+## 17. Revision note
+
+**2026-12-13.** Version 1.1 records the corrected decisions in the architecture.
+
+- **D-01.** The assignment sequence and text fallback name a future expiry as
+  valid and the three invalid cases. The domain `Document` carries `IssueDate`,
+  `Number` and `IsActive`. The database keeps `CHECK (ExpiryDate > IssueDate)`;
+  a future issue date is rejected in application validation with 422, not by a
+  clock function in a check or a trigger.
+- **D-02.** The letter architecture requires approved English and Bangla
+  templates, reserves the conflict key in both languages, and gives a warning
+  rule document type None.
+- **D-03.** The domain class diagram adds `LetterSuppression` and
+  `LetterRuleConflictKey`, and `Letter` carries `EventType`. The subject
+  reference is `DocumentType:DocumentNumber:IssueDate`; the exact-rule unique key
+  remains the primary guard and the cool-down key spans rule versions.
+
+The seven Mermaid diagrams and their text fallbacks are kept. Tenant provisioning
+is named in the tenancy architecture. No diagram was added, removed or split.
+
+## 18. Approval
 
 | Gate | Approver | Date |
 |---|---|---|
 | Application design | Fuad Hasan, under the initial standing instruction to run inception | 2026-12-11 |
+| Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Winston

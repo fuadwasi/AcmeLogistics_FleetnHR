@@ -2,8 +2,8 @@
 
 **Project:** Project 3 - Acme Logistics Fleet and HR Letters
 **Stage:** INCEPTION - Workflow Planning
-**Version:** 1.0
-**Date:** 2026-12-11
+**Version:** 1.1
+**Date:** 2026-12-13
 **Status:** Approved
 **Owner:** Fuad Hasan, learner
 
@@ -17,7 +17,8 @@
 | Risk level | High: six graded behaviours, multi-tenant isolation, time-zone boundary, idempotency |
 | Rollback complexity | Not applicable before code; construction units are vertical and independently revertible |
 | Testing complexity | Complex: unit, integration, API, security, Playwright, coverage and lint |
-| Delivery boundary | Inception complete; construction starts only after the design gate and unit gate are approved |
+| Delivery boundary | Inception complete; BMAD re-authoring pass complete; construction starts only after the design gate and unit gate are approved |
+| Current document set | 8 Markdown business documents, 8 Excel companions, 34 stories, 148 Given/When/Then criteria, 127 QA checkpoints |
 
 ## 2. Change impact
 
@@ -84,11 +85,13 @@ and Build and Test. Operations remains a placeholder.
 - [x] Workspace Detection - COMPLETED. Greenfield, no application code.
 - [x] Reverse Engineering - SKIPPED. No existing code.
 - [x] Requirements Analysis - COMPLETED. Requirements, BRD, PRD and SRS.
-- [x] User Stories - COMPLETED. Personas, epics, 26 stories and QA checkpoints.
-- [x] Workflow Planning - COMPLETED. This plan.
+- [x] User Stories - COMPLETED. Personas, epics, 34 stories and QA checkpoints.
+- [x] Workflow Planning - COMPLETED. This plan, refreshed on 2026-12-13 after the
+      BMAD re-authoring pass and validation.
 - [x] Application Design - COMPLETED. Architecture, ERD, components, methods,
-      services and dependencies.
-- [x] Units Generation - COMPLETED. Eight units and their maps.
+      services and dependencies; design gate approved 2026-12-13.
+- [x] Units Generation - COMPLETED. Eight units refreshed for 34 stories on
+      2026-12-13; unit gate pending.
 
 ### 4.2 CONSTRUCTION
 
@@ -124,12 +127,15 @@ and Build and Test. Operations remains a placeholder.
 | 7 | U-07 Dry run and read models | 05 | Dry run writes nothing and agrees with live |
 | 8 | U-08 Console and release | All | Ten screens, OpenAPI, coverage, lint, README |
 
+US-27 to US-30 are in U-01 and US-31 to US-34 are in U-08. The unit story map
+lists 34 stories as of 2026-12-13; the unit gate is pending.
+
 ## 6. Quality gates
 
 | Gate | Evidence |
 |---|---|
-| Design gate | Architecture, ERD, components, methods, services, dependencies approved |
-| Unit gate | Eight units, dependency matrix and story map approved |
+| Design gate | Approved 2026-12-13; architecture, ERD, components, methods, services and dependencies |
+| Unit gate | Pending; eight units, 34 stories, dependency matrix and story map |
 | Code plan gate | Per-unit code generation plan approved before code |
 | Code gate | Unit builds, tests pass, Swagger demonstrates the unit |
 | Build and test gate | `make test`, `make lint`, coverage, clean clone |
@@ -147,6 +153,8 @@ and Build and Test. Operations remains a placeholder.
 | Weekend scheduling | Medium | Working-day helper and named test |
 | Scope creep | Medium | Ten screens, no board, graded six first |
 | Environment gaps | Medium | Verify .NET 10, Docker and Make before construction |
+| BMAD rewrite reverts D-01, D-02 or D-03 | High | Read-before-write prompts, corrected decisions in every prompt, backup and validation |
+| Stale Markdown or Excel after the BMAD pass | Medium | Regenerate all 8 workbooks and rerun the trace after every document change |
 
 ## 8. Estimated timeline
 
@@ -164,6 +172,7 @@ six are complete before console breadth.
 ## 9. Success criteria
 
 - All six graded behaviours demonstrable in Swagger with seed data.
+- 34 stories, 148 Given/When/Then criteria and 127 QA checkpoints remain in step.
 - Every acceptance criterion and edge case has a named passing test.
 - Unit, API and Playwright suites pass with `make test` and coverage.
 - Lint is clean; no secret is in history.
@@ -171,10 +180,21 @@ six are complete before console breadth.
 - The ten console screens work against the API.
 - README and SUBMISSION are complete.
 
-## 10. Approval
+## 10. Revision note
+
+**2026-12-13.** Version 1.1 records the BMAD re-authoring pass, the corrected
+D-01, D-02 and D-03 decisions, the expanded document set (34 stories, 148
+criteria, 127 QA checkpoints), the Phase 9 validation, the Application Design gate
+approval, and the Units Generation refresh. Application Design is approved; the
+unit gate is pending. No feature code is written before that gate.
+
+## 11. Approval
 
 | Gate | Approver | Date |
 |---|---|---|
 | Workflow Planning | Fuad Hasan, under the initial standing instruction to run inception | 2026-12-11 |
+| Workflow Planning refresh | Fuad Hasan, requested on his behalf | 2026-12-13 |
+| Application Design gate | Fuad Hasan, requested on his behalf | 2026-12-13 |
+| Units Generation refresh | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Mary

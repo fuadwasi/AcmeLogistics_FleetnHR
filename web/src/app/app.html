@@ -1,0 +1,22 @@
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <strong>Acme Logistics</strong>
+      <span>Fleet and HR Letters</span>
+    </div>
+    <nav>
+      @for (item of nav; track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          [attr.data-testid]="'nav-' + item.path.slice(1)"
+          >{{ item.label }}</a
+        >
+      }
+    </nav>
+    <p class="side-note">Ten screens. No dispatch board. The API is the source of truth.</p>
+  </aside>
+  <main>
+    <router-outlet />
+  </main>
+</div>

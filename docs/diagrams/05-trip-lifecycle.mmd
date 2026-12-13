@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> Planned
+    Planned --> Assigned: assignment created
+    Assigned --> InProgress: eligible start
+    Planned --> Cancelled: cancel
+    Assigned --> Cancelled: cancel
+    InProgress --> Completed: complete
+    InProgress --> Cancelled: cancel by fleet manager
+    Assigned --> Assigned: start refused
+    Completed --> [*]
+    Cancelled --> [*]

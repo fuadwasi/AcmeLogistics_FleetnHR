@@ -2,7 +2,8 @@
 
 **Project:** Project 3 - Acme Logistics Fleet and HR Letters
 **Stage:** INCEPTION - User Stories, Part 1 Planning and Part 2 Generation
-**Date:** 2026-12-11
+**Version:** 1.1
+**Date:** 2026-12-13
 **Status:** Approved and complete
 **Owner:** Fuad Hasan, learner
 
@@ -124,7 +125,7 @@ X) Other (please describe after [Answer]: tag below)
 
 - [x] Create `personas.md` with five personas.
 - [x] Create `epics.md` with eight epics.
-- [x] Create `user-stories.md` with 26 stories.
+- [x] Create `user-stories.md` with 34 stories.
 - [x] Give every story a persona, value, priority and epic.
 - [x] Give every story at least three Given/When/Then criteria.
 - [x] Include a refusal or edge case in every story.
@@ -139,15 +140,15 @@ X) Other (please describe after [Answer]: tag below)
 
 | Epic | Stories | Count |
 |---|---|---|
-| EP-01 Identity, sessions and access | US-01, US-02, US-03 | 3 |
-| EP-02 Tenancy, audit and isolation | US-04, US-05 | 2 |
-| EP-03 Fleet master data and documents | US-06, US-07, US-08 | 3 |
-| EP-04 Eligibility, assignment and dispatch gate | US-09, US-10, US-11 | 3 |
-| EP-05 Versioned mobile trips and idempotency | US-12, US-13, US-14, US-15 | 4 |
-| EP-06 Templates and rules as data | US-16, US-17, US-18 | 3 |
-| EP-07 Letters, cool-down and delivery | US-19, US-20, US-21 | 3 |
-| EP-08 Dry run, console and release quality | US-22, US-23, US-24, US-25, US-26 | 5 |
-| Total | 26 | 26 |
+| EP-01 Identity and users | US-01, US-02, US-03, US-27, US-28, US-29 | 6 |
+| EP-02 Tenancy and audit | US-04, US-05, US-30 | 3 |
+| EP-03 Fleet data | US-06, US-07 | 2 |
+| EP-04 Document eligibility | US-08, US-10 | 2 |
+| EP-05 Assignment gate and dispatch | US-09, US-11 | 2 |
+| EP-06 Mobile trips and idempotency | US-12, US-13, US-14, US-15 | 4 |
+| EP-07 Rules and letters | US-16, US-17, US-18, US-19, US-20, US-21 | 6 |
+| EP-08 Dry run, console and release quality | US-22, US-23, US-24, US-25, US-26, US-31, US-32, US-33, US-34 | 9 |
+| Total | 34 | 34 |
 
 ## 5. Acceptance criteria standard
 
@@ -173,11 +174,19 @@ count or a test name. A criterion that cannot be observed is rejected.
 | 05 Dry run sends nothing | US-22 | Zero writes, suppression detail, live agreement |
 | 06 Templates are text | US-18 | Unknown placeholder, script content, missing value |
 
+## 6. Revision note
+
+**2026-12-13.** Version 1.1 expands the story set from 26 to 34 with US-27 to
+US-34 for the sign-in screen contract, the two user-administration guards,
+tenant creation and listing, and the ten console screens. EP-01 now has six
+stories, EP-02 three, and EP-08 nine. Existing story and test IDs are unchanged.
+
 ## 7. Approval
 
 | Gate | Approver | Date |
 |---|---|---|
 | Story plan | Fuad Hasan, under the initial standing instruction to run inception | 2026-12-11 |
 | Generated stories | Fuad Hasan, under the initial standing instruction to run inception | 2026-12-11 |
+| Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Sofia

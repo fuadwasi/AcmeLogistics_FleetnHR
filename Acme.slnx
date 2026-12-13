@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/api/">
+    <Project Path="api/Acme.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/api/">
+    <Project Path="tests/api/Acme.ApiTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/unit/">
+    <Project Path="tests/unit/Acme.UnitTests.csproj" />
+  </Folder>
+</Solution>

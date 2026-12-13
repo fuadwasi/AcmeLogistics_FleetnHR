@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant C as Console
+    participant A as API
+    participant T as TenantContext
+    participant E as EligibilityService
+    participant D as SQL Server
+    C->>A: POST /api/v1/assignments
+    A->>T: Resolve company and role from token
+    T-->>A: company, user, role
+    A->>E: Evaluate driver, vehicle and planned start
+    E->>E: Convert instant to Asia/Dhaka
+    E->>D: Load active licence, registration and insurance
+    D-->>E: expiry dates and statuses
+    alt missing, unparseable, not after issue, future issue or expired
+        E-->>A: Blocked with document details and the invalid case
+        A-->>C: 409 DOCUMENT_EXPIRED problem details
+    else all valid
+        E-->>A: Eligible snapshot
+        A->>D: Insert assignment, snapshot and audit in one transaction
+        D-->>A: committed
+        A-->>C: 201 Created
+    end

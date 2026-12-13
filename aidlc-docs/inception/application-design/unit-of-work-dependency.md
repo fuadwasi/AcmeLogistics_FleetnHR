@@ -2,9 +2,9 @@
 
 **Project:** Project 3 - Acme Logistics Fleet and HR Letters
 **Document:** Unit dependency matrix and delivery order
-**Version:** 1.0
-**Date:** 2026-12-11
-**Status:** Approved for design
+**Version:** 1.1
+**Date:** 2026-12-13
+**Status:** Unit gate approved; construction ready
 **Owner:** Fuad Hasan, learner
 
 ## 1. Dependency matrix
@@ -21,6 +21,9 @@ Rows depend on columns.
 | U-06 Letters and outbox | Yes |  |  |  | Yes | - |  |  |
 | U-07 Dry run and read models | Yes | Yes | Yes | Yes | Yes | Yes | - |  |
 | U-08 Console and release | Yes | Yes | Yes | Yes | Yes | Yes | Yes | - |
+
+No edge changed in this refresh. US-27 to US-30 remain in U-01; US-31 to U-34
+remain in U-08. The eight-unit graph and delivery order are unchanged.
 
 ## 2. Delivery order
 
@@ -55,6 +58,9 @@ are last.
 | Point | Units | Contract |
 |---|---|---|
 | Tenant context | U-01 to U-08 | Company from token; query filter and RLS |
+| Tenant provisioning | U-01, U-08 | Platform-admin create and list; audited; duplicate code 409 |
+| Sign-in and guards | U-01, U-08 | Token, lockout, deactivation, self and last-admin refusals |
+| Screen contract | U-08 | Ten screens display API decisions; no recompute |
 | Audit | U-01 to U-08 | Same-transaction append-only write |
 | Eligibility | U-02, U-03, U-04, U-07 | One decision object and snapshot |
 | Trip state | U-03, U-04 | One state machine used by console and mobile |
@@ -70,17 +76,21 @@ are last.
 |---|---|---|
 | U-01 | Tenant leak in a raw query | Query filter, RLS, per-route tests |
 | U-01 | Weak password storage | Identity adaptive hashing and review |
+| U-01 | Self or last-admin guard bypassed | API tests on both 409 codes |
+| U-01 | Tenant created without audit or with a duplicate code | One transaction and a unique code index |
 | U-02 | Bangla corruption | `nvarchar`, UTF-8 round-trip test |
+| U-02 | Invalid document date enters the system | 422 at write; future expiry accepted |
 | U-03 | UTC and Dhaka boundary | Boundary table tests on both sides of midnight |
 | U-03 | Assignment row written on refusal | Transaction test asserts zero rows |
 | U-04 | Idempotency implemented as a key only | Store request hash and response; replay test |
 | U-04 | Race between two retries | Unique index and replay on conflict |
 | U-05 | Conflict key misses a language | One key per required language, English and Bangla |
 | U-05 | Template executes code | Whitelist renderer; no evaluator |
-| U-06 | Duplicate letter | Unique episode key and cool-down |
+| U-06 | Duplicate letter | Exact-rule unique key and cool-down |
 | U-06 | Lost email | Transactional outbox and dead-letter |
 | U-07 | Dry run drifts from live | One engine and a read-only guard |
 | U-08 | Console recomputes a rule | Display-only review and Playwright |
+| U-08 | Screen count or accessibility drifts | 10 of 10 Playwright and WCAG 2.1 AA review |
 | U-08 | Clean clone fails | Make targets and Docker Compose verified early |
 
 ## 6. Approval
@@ -88,5 +98,7 @@ are last.
 | Gate | Approver | Date |
 |---|---|---|
 | Unit dependencies | Fuad Hasan, under the initial standing instruction to run inception | 2026-12-11 |
+| Unit refresh | Fuad Hasan, requested on his behalf | 2026-12-13 |
+| Unit gate | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Sofia

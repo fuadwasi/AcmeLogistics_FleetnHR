@@ -1,0 +1,437 @@
+using System.Text.Json;
+using Acme.Api.Application;
+using Acme.Api.Domain;
+using Acme.Api.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace Acme.Api.Api;
+
+public static class FleetEndpoints
+{
+    public static void Map(WebApplication app)
+    {
+        var api = app.MapGroup("/api/v1");
+
+        api.MapGet("/vehicles", ListVehicles).RequireAuthorization("FleetManager");
+        api.MapPost("/vehicles", CreateVehicle).RequireAuthorization("FleetManager");
+        api.MapGet("/vehicles/{id:guid}", GetVehicle).RequireAuthorization("FleetManager");
+        api.MapPut("/vehicles/{id:guid}", UpdateVehicle).RequireAuthorization("FleetManager");
+
+        api.MapGet("/drivers", ListDrivers).RequireAuthorization("Staff");
+        api.MapPost("/drivers", CreateDriver).RequireAuthorization("FleetManager");
+        api.MapGet("/drivers/{id:guid}", GetDriver).RequireAuthorization("Staff");
+        api.MapPut("/drivers/{id:guid}", UpdateDriver).RequireAuthorization("FleetManager");
+
+        api.MapGet("/documents", ListDocuments).RequireAuthorization("Staff");
+        api.MapPost("/documents", CreateDocument).RequireAuthorization("FleetManager");
+        api.MapGet("/documents/{id:guid}", GetDocument).RequireAuthorization("Staff");
+
+        api.MapGet("/eligibility", Eligibility).RequireAuthorization("Staff");
+
+        api.MapGet("/assignments", ListAssignments).RequireAuthorization("FleetManager");
+        api.MapPost("/assignments", CreateAssignment).RequireAuthorization("FleetManager");
+        api.MapDelete("/assignments/{id:guid}", CancelAssignment).RequireAuthorization("FleetManager");
+        api.MapGet("/trips", ListTrips).RequireAuthorization("Staff");
+    }
+
+    private static async Task<IResult> ListVehicles(
+        AppDbContext db, string? q, int? page, int? pageSize, CancellationToken ct)
+    {
+        var (p, s) = ApiHelpers.Page(page, pageSize);
+        var query = db.Vehicles.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            query = query.Where(v => v.Registration.Contains(q) || v.Make.Contains(q) || v.Model.Contains(q));
+        }
+
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderBy(v => v.Registration)
+            .Skip((p - 1) * s).Take(s)
+            .Select(v => new { v.Id, v.Registration, v.Make, v.Model, v.Year, v.IsActive })
+            .ToListAsync(ct);
+        return ApiHelpers.Page(items, p, s, total);
+    }
+
+    private static async Task<IResult> CreateVehicle(
+        VehicleRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Registration))
+        {
+            return ApiProblems.Validation([new("registration", "Registration is required.")]);
+        }
+
+        if (await db.Vehicles.AnyAsync(v => v.Registration == request.Registration, ct))
+        {
+            return ApiProblems.Conflict("DUPLICATE_REGISTRATION", "A vehicle with this registration already exists.");
+        }
+
+        var vehicle = new Vehicle
+        {
+            TenantId = tenant.TenantId,
+            Registration = request.Registration.Trim(),
+            Make = request.Make,
+            Model = request.Model,
+            Year = request.Year,
+            IsActive = request.IsActive ?? true
+        };
+        db.Vehicles.Add(vehicle);
+        await db.SaveChangesAsync(ct);
+        await ApiHelpers.AuditAsync(db, tenant, "Vehicle", vehicle.Id, "create", null,
+            new { vehicle.Registration, vehicle.Make, vehicle.Model, vehicle.Year }, ct);
+        return Results.Created($"/api/v1/vehicles/{vehicle.Id}", VehicleDto(vehicle));
+    }
+
+    private static async Task<IResult> GetVehicle(Guid id, AppDbContext db, CancellationToken ct)
+    {
+        var vehicle = await db.Vehicles.AsNoTracking().FirstOrDefaultAsync(v => v.Id == id, ct);
+        return vehicle is null ? ApiProblems.NotFound() : Results.Ok(VehicleDto(vehicle));
+    }
+
+    private static async Task<IResult> UpdateVehicle(
+        Guid id, VehicleRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        var vehicle = await db.Vehicles.FirstOrDefaultAsync(v => v.Id == id, ct);
+        if (vehicle is null) return ApiProblems.NotFound();
+        if (await db.Vehicles.AnyAsync(v => v.Id != id && v.Registration == request.Registration, ct))
+        {
+            return ApiProblems.Conflict("DUPLICATE_REGISTRATION", "A vehicle with this registration already exists.");
+        }
+
+        var before = new { vehicle.Registration, vehicle.Make, vehicle.Model, vehicle.Year, vehicle.IsActive };
+        vehicle.Registration = request.Registration.Trim();
+        vehicle.Make = request.Make;
+        vehicle.Model = request.Model;
+        vehicle.Year = request.Year;
+        vehicle.IsActive = request.IsActive ?? vehicle.IsActive;
+        await db.SaveChangesAsync(ct);
+        await ApiHelpers.AuditAsync(db, tenant, "Vehicle", vehicle.Id, "update", before, VehicleDto(vehicle), ct);
+        return Results.Ok(VehicleDto(vehicle));
+    }
+
+    private static async Task<IResult> ListDrivers(
+        AppDbContext db, string? q, int? page, int? pageSize, CancellationToken ct)
+    {
+        var (p, s) = ApiHelpers.Page(page, pageSize);
+        var query = db.Drivers.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            query = query.Where(d =>
+                d.NameEn.Contains(q) || d.NameBn.Contains(q) ||
+                d.Code.Contains(q) || d.LicenceNumber.Contains(q));
+        }
+
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(d => d.NameEn)
+            .Skip((p - 1) * s).Take(s)
+            .ToListAsync(ct);
+        var items = rows.Select(d => DriverDto(d, null)).ToList();
+        return ApiHelpers.Page(items, p, s, total);
+    }
+
+    private static async Task<IResult> CreateDriver(
+        DriverRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        var errors = new List<ValidationError>();
+        if (string.IsNullOrWhiteSpace(request.Code)) errors.Add(new("code", "Code is required."));
+        if (string.IsNullOrWhiteSpace(request.NameEn)) errors.Add(new("nameEn", "English name is required."));
+        if (string.IsNullOrWhiteSpace(request.NameBn)) errors.Add(new("nameBn", "Bangla name is required."));
+        if (request.PreferredLanguage is not ("bn" or "en"))
+            errors.Add(new("preferredLanguage", "Use bn or en."));
+        if (errors.Count > 0) return ApiProblems.Validation(errors);
+
+        if (await db.Drivers.AnyAsync(d => d.Code == request.Code, ct))
+        {
+            return ApiProblems.Conflict("DUPLICATE_DRIVER_CODE", "A driver with this code already exists.");
+        }
+
+        var driver = new Driver
+        {
+            TenantId = tenant.TenantId,
+            Code = request.Code.Trim(),
+            NameEn = request.NameEn.Trim(),
+            NameBn = request.NameBn.Trim(),
+            Phone = request.Phone,
+            Email = request.Email,
+            LicenceNumber = request.LicenceNumber,
+            PreferredLanguage = request.PreferredLanguage,
+            IsActive = request.IsActive ?? true
+        };
+        db.Drivers.Add(driver);
+        await db.SaveChangesAsync(ct);
+        await ApiHelpers.AuditAsync(db, tenant, "Driver", driver.Id, "create", null,
+            new { driver.Code, driver.NameEn, driver.NameBn, driver.PreferredLanguage }, ct);
+        return Results.Created($"/api/v1/drivers/{driver.Id}", DriverDto(driver, null));
+    }
+
+    private static async Task<IResult> GetDriver(Guid id, AppDbContext db, CancellationToken ct)
+    {
+        var driver = await db.Drivers.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, ct);
+        if (driver is null) return ApiProblems.NotFound();
+        var licence = await db.Documents.AsNoTracking()
+            .Where(d => d.DriverId == driver.Id && d.DocumentType == DocumentTypes.Licence && d.IsActive)
+            .OrderByDescending(d => d.CreatedAtUtc)
+            .FirstOrDefaultAsync(ct);
+        return Results.Ok(DriverDto(driver, licence is null ? null : ApiHelpers.DocumentStatus(licence, DateTime.UtcNow)));
+    }
+
+    private static async Task<IResult> UpdateDriver(
+        Guid id, DriverRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        var driver = await db.Drivers.FirstOrDefaultAsync(d => d.Id == id, ct);
+        if (driver is null) return ApiProblems.NotFound();
+        if (request.PreferredLanguage is not ("bn" or "en"))
+            return ApiProblems.Validation([new("preferredLanguage", "Use bn or en.")]);
+        if (await db.Drivers.AnyAsync(d => d.Id != id && d.Code == request.Code, ct))
+        {
+            return ApiProblems.Conflict("DUPLICATE_DRIVER_CODE", "A driver with this code already exists.");
+        }
+
+        var before = new { driver.Code, driver.NameEn, driver.NameBn, driver.PreferredLanguage, driver.IsActive };
+        driver.Code = request.Code.Trim();
+        driver.NameEn = request.NameEn.Trim();
+        driver.NameBn = request.NameBn.Trim();
+        driver.Phone = request.Phone;
+        driver.Email = request.Email;
+        driver.LicenceNumber = request.LicenceNumber;
+        driver.PreferredLanguage = request.PreferredLanguage;
+        driver.IsActive = request.IsActive ?? driver.IsActive;
+        await db.SaveChangesAsync(ct);
+        await ApiHelpers.AuditAsync(db, tenant, "Driver", driver.Id, "update", before, DriverDto(driver, null), ct);
+        return Results.Ok(DriverDto(driver, null));
+    }
+
+    private static async Task<IResult> ListDocuments(
+        AppDbContext db, Guid? driverId, Guid? vehicleId, string? type, int? page, int? pageSize, CancellationToken ct)
+    {
+        var (p, s) = ApiHelpers.Page(page, pageSize);
+        var query = db.Documents.AsNoTracking();
+        if (driverId is not null) query = query.Where(d => d.DriverId == driverId);
+        if (vehicleId is not null) query = query.Where(d => d.VehicleId == vehicleId);
+        if (!string.IsNullOrWhiteSpace(type)) query = query.Where(d => d.DocumentType == type);
+
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderByDescending(d => d.CreatedAtUtc)
+            .Skip((p - 1) * s).Take(s).ToListAsync(ct);
+        var items = rows.Select(d => DocumentDto(d, DateTime.UtcNow)).ToList();
+        return ApiHelpers.Page(items, p, s, total);
+    }
+
+    private static async Task<IResult> CreateDocument(
+        DocumentRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        var errors = new List<ValidationError>();
+        if (!DocumentTypes.All.Contains(request.DocumentType))
+            errors.Add(new("documentType", "Use licence, registration or insurance."));
+        if (request.DocumentType == DocumentTypes.Licence && request.DriverId is null)
+            errors.Add(new("driverId", "A licence requires a driver."));
+        if (request.DocumentType is DocumentTypes.Registration or DocumentTypes.Insurance && request.VehicleId is null)
+            errors.Add(new("vehicleId", "Registration and insurance require a vehicle."));
+        if (request.IssueDate > DhakaClock.TodayDhaka)
+            errors.Add(new("issueDate", "Issue date cannot be in the future in Dhaka."));
+        if (request.ExpiryDate <= request.IssueDate)
+            errors.Add(new("expiryDate", "Expiry must be after the issue date."));
+        if (errors.Count > 0) return ApiProblems.Validation(errors);
+
+        if (request.DriverId is not null &&
+            !await db.Drivers.AnyAsync(d => d.Id == request.DriverId, ct))
+            return ApiProblems.NotFound();
+        if (request.VehicleId is not null &&
+            !await db.Vehicles.AnyAsync(v => v.Id == request.VehicleId, ct))
+            return ApiProblems.NotFound();
+
+        var existing = await db.Documents
+            .Where(d => d.DocumentType == request.DocumentType && d.IsActive &&
+                        (request.DriverId == null || d.DriverId == request.DriverId) &&
+                        (request.VehicleId == null || d.VehicleId == request.VehicleId))
+            .ToListAsync(ct);
+
+        var document = new Document
+        {
+            TenantId = tenant.TenantId,
+            DriverId = request.DriverId,
+            VehicleId = request.VehicleId,
+            DocumentType = request.DocumentType,
+            Number = request.Number.Trim(),
+            IssueDate = request.IssueDate,
+            ExpiryDate = request.ExpiryDate,
+            IsActive = true
+        };
+        foreach (var old in existing)
+        {
+            old.IsActive = false;
+            old.SupersededById = document.Id;
+        }
+
+        db.Documents.Add(document);
+        await db.SaveChangesAsync(ct);
+        await ApiHelpers.AuditAsync(db, tenant, "Document", document.Id, "create", null,
+            new { document.DocumentType, document.Number, document.IssueDate, document.ExpiryDate }, ct);
+        return Results.Created($"/api/v1/documents/{document.Id}", DocumentDto(document, DateTime.UtcNow));
+    }
+
+    private static async Task<IResult> GetDocument(Guid id, AppDbContext db, CancellationToken ct)
+    {
+        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, ct);
+        return document is null ? ApiProblems.NotFound() : Results.Ok(DocumentDto(document, DateTime.UtcNow));
+    }
+
+    private static async Task<IResult> Eligibility(
+        Guid driverId, Guid vehicleId, DateTime? at, AppDbContext db, CancellationToken ct)
+    {
+        var driver = await db.Drivers.AsNoTracking().FirstOrDefaultAsync(d => d.Id == driverId, ct);
+        var vehicle = await db.Vehicles.AsNoTracking().FirstOrDefaultAsync(v => v.Id == vehicleId, ct);
+        if (driver is null || vehicle is null) return ApiProblems.NotFound();
+
+        var documents = await db.Documents.AsNoTracking()
+            .Where(d => (d.DriverId == driverId || d.VehicleId == vehicleId) && d.IsActive)
+            .ToListAsync(ct);
+        var instant = at is null
+            ? DateTime.UtcNow
+            : DateTime.SpecifyKind(at.Value, DateTimeKind.Utc);
+        return Results.Ok(EligibilityService.Evaluate(driver, vehicle, documents, instant));
+    }
+
+    private static async Task<IResult> ListAssignments(
+        AppDbContext db, int? page, int? pageSize, CancellationToken ct)
+    {
+        var (p, s) = ApiHelpers.Page(page, pageSize);
+        var query = db.Assignments.AsNoTracking();
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(a => a.CreatedAtUtc)
+            .Skip((p - 1) * s).Take(s)
+            .Select(a => new { a.Id, a.TripId, a.DriverId, a.VehicleId, a.Status, a.CheckedAtUtc, a.EligibilitySnapshot })
+            .ToListAsync(ct);
+        return ApiHelpers.Page(items, p, s, total);
+    }
+
+    private static async Task<IResult> CreateAssignment(
+        AssignmentRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        var trip = await db.Trips.FirstOrDefaultAsync(t => t.Id == request.TripId, ct);
+        var driver = await db.Drivers.FirstOrDefaultAsync(d => d.Id == request.DriverId, ct);
+        var vehicle = await db.Vehicles.FirstOrDefaultAsync(v => v.Id == request.VehicleId, ct);
+        if (trip is null || driver is null || vehicle is null) return ApiProblems.NotFound();
+        if (trip.Status is not (TripStatuses.Planned or TripStatuses.Assigned))
+        {
+            return ApiProblems.Conflict("INVALID_TRANSITION", "The trip cannot be assigned in its current state.");
+        }
+
+        var plannedStart = request.PlannedStartUtc is null
+            ? trip.PlannedStartUtc
+            : DateTime.SpecifyKind(request.PlannedStartUtc.Value, DateTimeKind.Utc);
+        var documents = await db.Documents
+            .Where(d => (d.DriverId == driver.Id || d.VehicleId == vehicle.Id) && d.IsActive)
+            .ToListAsync(ct);
+        var decision = EligibilityService.Evaluate(driver, vehicle, documents, plannedStart);
+        if (!decision.IsEligible)
+        {
+            var failing = decision.Documents.FirstOrDefault(d => d.Status is "expired" or "missing" or "invalid");
+            return ApiProblems.Conflict(
+                "DOCUMENT_EXPIRED",
+                $"The {failing?.Type ?? "document"} is not valid in Dhaka.",
+                new
+                {
+                    document = failing,
+                    checkedAtDhaka = decision.CheckedAtDhaka.ToString("yyyy-MM-dd"),
+                    checkedAtUtc = decision.CheckedAtUtc
+                });
+        }
+
+        var assignment = new Assignment
+        {
+            TenantId = tenant.TenantId,
+            TripId = trip.Id,
+            DriverId = driver.Id,
+            VehicleId = vehicle.Id,
+            CheckedAtUtc = plannedStart,
+            EligibilitySnapshot = JsonSerializer.Serialize(decision),
+            Status = "active"
+        };
+        trip.Status = TripStatuses.Assigned;
+        db.Assignments.Add(assignment);
+        await db.SaveChangesAsync(ct);
+        await ApiHelpers.AuditAsync(db, tenant, "Assignment", assignment.Id, "create", null,
+            new { assignment.TripId, assignment.DriverId, assignment.VehicleId }, ct);
+        return Results.Created($"/api/v1/assignments/{assignment.Id}", new
+        {
+            assignment.Id,
+            assignment.TripId,
+            assignment.DriverId,
+            assignment.VehicleId,
+            assignment.CheckedAtUtc,
+            assignment.Status,
+            Eligibility = decision
+        });
+    }
+
+    private static async Task<IResult> CancelAssignment(
+        Guid id, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        var assignment = await db.Assignments.FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (assignment is null) return ApiProblems.NotFound();
+        if (assignment.Status != "active")
+        {
+            return ApiProblems.Conflict("INVALID_TRANSITION", "Only an active assignment can be cancelled.");
+        }
+
+        assignment.Status = "cancelled";
+        assignment.CancelledAtUtc = DateTime.UtcNow;
+        var trip = await db.Trips.FirstOrDefaultAsync(t => t.Id == assignment.TripId, ct);
+        if (trip is not null && trip.Status == TripStatuses.Assigned) trip.Status = TripStatuses.Planned;
+        await db.SaveChangesAsync(ct);
+        await ApiHelpers.AuditAsync(db, tenant, "Assignment", assignment.Id, "cancel", null,
+            new { assignment.Status, assignment.CancelledAtUtc }, ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> ListTrips(
+        AppDbContext db, int? page, int? pageSize, CancellationToken ct)
+    {
+        var (p, s) = ApiHelpers.Page(page, pageSize);
+        var query = db.Trips.AsNoTracking();
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderBy(t => t.PlannedStartUtc)
+            .Skip((p - 1) * s).Take(s)
+            .Select(t => new { t.Id, t.Reference, t.Status, t.PlannedStartUtc, t.PlannedEndUtc, t.StartedAtUtc, t.CompletedAtUtc })
+            .ToListAsync(ct);
+        return ApiHelpers.Page(items, p, s, total);
+    }
+
+    private static object VehicleDto(Vehicle vehicle) => new
+    {
+        vehicle.Id,
+        vehicle.Registration,
+        vehicle.Make,
+        vehicle.Model,
+        vehicle.Year,
+        vehicle.IsActive
+    };
+
+    private static object DriverDto(Driver driver, string? licenceStatus) => new
+    {
+        driver.Id,
+        driver.Code,
+        driver.NameEn,
+        driver.NameBn,
+        driver.Phone,
+        driver.Email,
+        driver.LicenceNumber,
+        driver.PreferredLanguage,
+        driver.IsActive,
+        licenceStatus
+    };
+
+    private static object DocumentDto(Document document, DateTime nowUtc) => new
+    {
+        document.Id,
+        document.DriverId,
+        document.VehicleId,
+        document.DocumentType,
+        document.Number,
+        document.IssueDate,
+        document.ExpiryDate,
+        document.IsActive,
+        document.SupersededById,
+        status = ApiHelpers.DocumentStatus(document, nowUtc)
+    };
+}

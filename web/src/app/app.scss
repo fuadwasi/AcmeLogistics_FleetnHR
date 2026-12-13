@@ -1,0 +1,86 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  color: #1f2933;
+  background: #f5f7fa;
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100vh;
+}
+
+.side {
+  background: #14532d;
+  color: #fff;
+  padding: 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.brand strong {
+  display: block;
+  font-size: 17px;
+}
+
+.brand span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+nav a {
+  color: #e8f5e9;
+  text-decoration: none;
+  padding: 8px 10px;
+  border-radius: 3px;
+  font-size: 14px;
+}
+
+nav a.active,
+nav a:hover {
+  background: #e8f5e9;
+  color: #14532d;
+}
+
+.side-note {
+  margin-top: auto;
+  font-size: 11px;
+  opacity: 0.75;
+  line-height: 1.5;
+}
+
+main {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .side {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .side-note {
+    display: none;
+  }
+}

@@ -10,10 +10,11 @@ with a dry run that writes nothing; and it renders templates as text, never as
 code. A small Angular console covers sign-in, user administration, fleet data,
 dispatch, rules, dry runs and letters.
 
-**Status:** pre-construction. Repository hygiene, the environment example, the
-SQL Server Compose service and the AI-DLC document scaffold are in place. The
-API and console projects are created in Phase 5.1, after the AI-DLC design gate,
-so no feature code exists before the plan is approved.
+**Status:** construction complete for the API, console and tests. The graded
+behaviours are implemented, the SQL Server schema and seed apply, and the unit,
+API, Angular and Playwright suites pass. `make run` starts the whole stack in one
+command: it uses Docker Compose when the engine can run containers and otherwise
+falls back to SQL Server LocalDB, naming the selected database on every run.
 
 ## Setup
 
@@ -24,25 +25,45 @@ or newer, and GNU Make.
 cp .env.example .env
 # replace every placeholder in .env before starting anything
 make install
-docker compose up -d mssql
-```
-
-## Usage
-
-```sh
 make run
 ```
 
-`make run` starts SQL Server through Docker Compose and then the API. The API
-listens on `http://localhost:5080` and publishes Swagger at `/swagger`. Apply
-the database migrations and the idempotent seed with:
+`make run` is the single start command. `scripts/start.ps1` loads `.env`, then:
 
-```sh
-dotnet ef database update --project api --startup-project api
-```
+1. probes the Docker engine and proves a test container can actually start;
+2. starts the `mssql` service from `docker-compose.yml` and waits for its health
+   check when Docker works;
+3. otherwise starts SQL Server LocalDB and points the API at it.
 
-The Angular console is started with `cd web && npm start`; the Playwright
-project starts both the API and the console through its `webServer` block.
+The API then applies the migration and the idempotent seed itself, so no separate
+`dotnet ef` step is required. The chosen database is printed in the banner
+(`database : docker compose` or `database : SQL Server LocalDB`).
+
+LocalDB is only a fallback for hosts whose Docker engine cannot start Linux
+containers. Both paths are SQL Server, so the schema, constraints, indexes,
+query filters and seed are identical.
+
+## Usage
+
+`make run` starts the API on `http://localhost:5080`. The OpenAPI document is at
+`http://localhost:5080/openapi/v1.json` and `/swagger` redirects to it. Health
+checks are at `/health/live` and `/health/ready`.
+
+The seed creates three client companies, one user per role, 80 vehicles, 110
+drivers, documents on both sides of expiry, English and Bangla templates, and
+two published rules. Example local users in each company:
+
+| Role | Email | Password |
+|---|---|---|
+| Platform admin | `admin@acme.example` | `Admin@12345` |
+| Company admin | `company@acme.example` | `Company@12345` |
+| Fleet manager | `fleet@acme.example` | `Fleet@12345` |
+| HR officer | `hr@acme.example` | `Hr@12345` |
+| Driver | `driver@acme.example` | `Driver@12345` |
+
+The Angular console is started with `cd web && npm start` and runs on
+`http://localhost:4200`. It has ten routed screens: dashboard, sign-in, users,
+vehicles, drivers, documents, dispatch, rules, dry run and letters.
 
 ## Test
 
@@ -50,8 +71,11 @@ project starts both the API and the console through its `webServer` block.
 make test
 ```
 
-`make test` runs the xUnit unit suite, the API suite and the Playwright suite,
-and writes a coverage report for the API and the console. `make lint` runs
-`dotnet format --verify-no-changes`, the Angular linter and Prettier in check
-mode. The target commands are the single source of truth; they are the same
+`make test` runs the xUnit unit suite, the API suite against SQL Server, the
+Angular unit suite and the Playwright UI suite. It writes Cobertura coverage for
+the API and V8 coverage for the console.
+
+`make lint` runs `dotnet format --verify-no-changes`, the Angular ESLint suite
+(`ng lint`) and Prettier in check mode for both the console and the Playwright
+project. The target commands are the single source of truth; they are the same
 commands the assessor runs.

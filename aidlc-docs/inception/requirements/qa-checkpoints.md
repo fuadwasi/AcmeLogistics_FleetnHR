@@ -2,8 +2,8 @@
 
 **Project:** Project 3 - Acme Logistics Fleet and HR Letters
 **Document:** QA checkpoints and regression suite
-**Version:** 1.0
-**Date:** 2026-12-11
+**Version:** 1.1
+**Date:** 2026-12-13
 **Status:** Approved for design
 **Owner:** Fuad Hasan, learner
 
@@ -48,9 +48,11 @@ exercised. The Playwright configuration starts the API and the console.
 | QA-014 | An authenticated caller with the wrong role returns 403 | FR-SCP-02, US-03 | `Auth_WhenRoleNotPermitted_Returns403` | API |
 | QA-015 | A company administrator creates a user only in their own company | FR-AUTH-04, US-02 | `Users_WhenCompanyAdminCreatesUser_Succeeds` | API |
 | QA-016 | A duplicate email in the company returns 409 `DUPLICATE_EMAIL` | FR-AUTH-05, US-02 | `Users_WhenDuplicateEmail_ReturnsConflict` | API |
-| QA-017 | A deactivated user cannot sign in and history is preserved | FR-AUTH-04, US-02 | `Users_WhenDeactivated_KeepsHistoryAndBlocksLogin` | API |
+| QA-017 | A deactivated user cannot sign in, reactivation restores sign-in and history is preserved | FR-AUTH-04, US-02 | `Users_WhenDeactivated_KeepsHistoryAndBlocksLogin`; `Users_WhenReactivated_SignsInAgain` | API |
 | QA-018 | A driver reading another driver's trip receives 404, not 403 | FR-SCP-01, US-03 | `Driver_WhenReadsAnotherDriversTrip_ReturnsNotFound` | API |
 | QA-019 | A user id from another company returns 404 | FR-TEN-03, US-02 | `Users_WhenOtherTenant_ReturnsNotFound` | API |
+| QA-148 | A user cannot deactivate their own account | FR-AUTH-07, US-28 | `Users_WhenDeactivatingSelf_IsRejected` | API |
+| QA-149 | The last active company administrator cannot be deactivated or demoted | FR-AUTH-08, US-29 | `Users_WhenDeactivatingLastCompanyAdmin_IsRejected` | API |
 
 ## 4. Tenancy and audit checkpoints
 
@@ -64,6 +66,9 @@ exercised. The Playwright configuration starts the API and the console.
 | QA-025 | Every material change writes an audit row in the same transaction | FR-AUD-01, FR-AUD-02, US-05 | `Audit_WhenChangeCommitted_WritesAppendOnlyEntry` | Integration |
 | QA-026 | Update or delete of an audit row is rejected | FR-AUD-03, US-05 | `Audit_WhenUpdateOrDeleteAttempted_IsRejected` | Integration |
 | QA-027 | A company administrator sees only their company's audit | FR-AUD-01, US-05 | `Audit_WhenCompanyAdminQueries_SeesOwnCompanyOnly` | API |
+| QA-159 | A duplicate tenant code returns 409 `DUPLICATE_TENANT_CODE` | FR-TEN-05, US-30 | `Tenants_WhenDuplicateCode_ReturnsConflict` | API and Integration |
+| QA-160 | A non-platform caller cannot create or list tenants | FR-TEN-05, FR-SCP-02, US-30 | `Tenants_WhenNonPlatformCaller_ReturnsForbidden` | API |
+| QA-161 | A platform administrator creates and lists client companies | FR-TEN-05, US-30 | `Tenants_WhenPlatformAdminCreatesCompany_Succeeds` | API and Integration |
 
 ## 5. Fleet and document checkpoints
 
@@ -79,6 +84,7 @@ exercised. The Playwright configuration starts the API and the console.
 | QA-037 | Expiry before issue returns 422 and writes nothing | FR-FLT-06, US-08 | `Document_WhenExpiryBeforeIssue_Returns422` | API |
 | QA-038 | A renewal supersedes the earlier document and keeps it readable | FR-FLT-04, US-08 | `Document_WhenRenewed_SupersedesAndKeepsHistory` | Integration |
 | QA-039 | Status is valid, expiring, expired or missing at the requested Dhaka instant | FR-FLT-05, US-08 | `DocumentStatus_WhenEvaluatedInDhaka_ReturnsStatus` | Unit and API |
+| QA-162 | A missing expiry or a future issue date returns 422 and writes nothing | FR-FLT-06, US-08 | `Document_WhenExpiryMissing_Returns422`; `Document_WhenIssueDateFuture_Returns422` | API |
 
 ## 6. Eligibility and assignment checkpoints
 
@@ -99,6 +105,7 @@ exercised. The Playwright configuration starts the API and the console.
 | QA-052 | A driver, vehicle or trip outside the company returns 404 | FR-ASG-05, US-09 | `Assignment_WhenDriverOrVehicleOtherTenant_ReturnsNotFound` | API |
 | QA-053 | An expiry that is not after the issue date blocks as invalid | FR-ELG-03, US-10 | `Eligibility_WhenExpiryNotAfterIssue_IsBlockedAsInvalid` | Unit |
 | QA-054 | A future expiry is valid | FR-ELG-03, US-10 | `Eligibility_WhenExpiryFuture_IsValid` | Unit |
+| QA-163 | A future issue date blocks eligibility as invalid | FR-ELG-03, US-10 | `Eligibility_WhenIssueDateFuture_IsBlockedAsInvalid` | Unit |
 
 ## 7. Mobile and idempotency checkpoints
 
@@ -132,6 +139,7 @@ exercised. The Playwright configuration starts the API and the console.
 | QA-080 | A script element is preserved as text and encoded in HTML, never executed | FR-TPL-03, US-18 | `TemplateRender_WhenScriptContent_IsEncodedNotExecuted` | Unit and security |
 | QA-081 | A missing value at render fails and writes no letter | FR-TPL-04, US-18 | `TemplateRender_WhenValueMissing_FailsWithoutLetter` | Unit |
 | QA-082 | English and Bangla templates with the same placeholders both render completely | FR-TPL-05, US-18 | `TemplateRender_WhenEnglishAndBangla_RendersBoth` | Unit |
+| QA-164 | A missing English template blocks publish | FR-RUL-03, FR-TPL-06, US-17 | `RulePublish_WhenEnglishTemplateMissing_IsRefused` | API |
 
 ## 9. Letters and delivery checkpoints
 
@@ -187,6 +195,16 @@ exercised. The Playwright configuration starts the API and the console.
 | QA-144 | Bangla text renders without transliteration | FR-CON-02, NFR-14, US-25 | `Ui_BanglaText_RendersWithoutTransliteration` | Playwright |
 | QA-145 | Keyboard navigation reaches every action on sign-in and user screens | NFR-12 | `Ui_UserCrud_CreatesEditsDeactivates` | Playwright and review |
 | QA-146 | A phone-width viewport keeps the ten screens usable | FR-CON-02 | `Ui_SignIn_ShowsRoleHome` | Playwright |
+| QA-147 | Sign-in shows the role home, the lockout message and the deactivated message | FR-AUTH-06, US-27 | `Ui_SignIn_ShowsRoleHome`; `Ui_SignIn_WhenLockedOut_ShowsLockoutMessage`; `Ui_SignIn_WhenDeactivated_ShowsMessage` | Playwright |
+| QA-150 | Users screen lists, creates, edits, deactivates and reactivates, and shows both guard refusals | FR-CON-03, US-31 | `Ui_Users_CreatesEditsDeactivatesReactivates` | Playwright |
+| QA-151 | Vehicles screen shows registration and insurance status | FR-CON-04, US-32 | `Ui_Vehicles_ShowsDocumentStatus` | Playwright |
+| QA-152 | Drivers screen shows Bangla and English names, licence status and language | FR-CON-05, US-32 | `Ui_Drivers_ShowsLicenceStatusAndLanguage` | Playwright |
+| QA-153 | Documents screen records and renews, and shows the 422 field map | FR-CON-06, US-32 | `Ui_Documents_RecordsAndShowsSuperseded` | Playwright |
+| QA-154 | Dispatch screen shows the 409 refusal and the eligibility snapshot | FR-CON-07, US-33 | `Ui_Assignment_ShowsRefusalInline` | Playwright |
+| QA-155 | Rules screen validates, publishes, disables and shows the conflict refusal | FR-CON-08, US-33 | `Ui_Rules_ValidatesPublishesAndDisables` | Playwright |
+| QA-156 | Dry run screen shows would-send, suppressed and counts | FR-CON-09, US-34 | `Ui_DryRun_ShowsWouldSendAndSuppressed` | Playwright |
+| QA-157 | Letters screen shows the rendered body, attempts, dead letter and resend | FR-CON-10, US-34 | `Ui_Letters_ShowsBodyAndResends` | Playwright |
+| QA-158 | Dashboard shows expiring documents, pending letters and dead letters | FR-CON-11, US-34 | `Ui_Dashboard_ShowsExpiringPendingAndDeadLetters` | Playwright |
 
 ## 13. Edge-case register
 
@@ -226,6 +244,13 @@ exercised. The Playwright configuration starts the API and the console.
 | Bangla name | QA-032, QA-033 | Round-trip and search |
 | Weekend deadline | QA-098 | Next working day |
 | Trip planned on Saturday | QA-101 | Allowed |
+| Self-deactivation | QA-148 | 409 SELF_DEACTIVATION_FORBIDDEN |
+| Last active company administrator | QA-149 | 409 LAST_COMPANY_ADMIN |
+| Duplicate tenant code | QA-159 | 409 DUPLICATE_TENANT_CODE |
+| Non-platform tenant caller | QA-160 | 403 |
+| Future issue date at write | QA-162 | 422 |
+| Future issue date at eligibility | QA-163 | Blocked |
+| English template missing | QA-164 | Publish refused |
 
 ## 14. Regression gate
 
@@ -241,10 +266,15 @@ A release candidate passes when:
 - The ERD matches the migrations.
 - The Playwright suite passes against a clean database.
 
-## 15. Approval
+## 15. Revision note
+
+**2026-12-13.** Version 1.1 adds QA-147 to QA-164 for the sign-in screen contract, the two user-administration guards, tenant creation and listing, future issue date validation, English-template publish refusal, and the ten screen requirements. QA-017 now covers reactivation. Every story test appears in QA.
+
+## 16. Approval
 
 | Gate | Approver | Date |
 |---|---|---|
 | QA checkpoints | Fuad Hasan, under the initial standing instruction to run inception | 2026-12-11 |
+| Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Sofia

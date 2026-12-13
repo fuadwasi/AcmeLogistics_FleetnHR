@@ -1,0 +1,155 @@
+classDiagram
+    class Tenant {
+        +Guid Id
+        +string Code
+        +string Name
+    }
+    class User {
+        +Guid Id
+        +Guid TenantId
+        +string Email
+        +string Role
+        +bool IsActive
+    }
+    class RefreshToken {
+        +Guid Id
+        +Guid TenantId
+        +Guid UserId
+        +string TokenHash
+        +DateTime ExpiresAtUtc
+        +DateTime RevokedAtUtc
+    }
+    class Driver {
+        +Guid Id
+        +Guid TenantId
+        +string Code
+        +string NameEn
+        +string NameBn
+        +string PreferredLanguage
+    }
+    class Vehicle {
+        +Guid Id
+        +Guid TenantId
+        +string Registration
+        +bool IsActive
+    }
+    class Document {
+        +Guid Id
+        +Guid TenantId
+        +Guid DriverId
+        +Guid VehicleId
+        +string DocumentType
+        +string Number
+        +DateOnly IssueDate
+        +DateOnly ExpiryDate
+        +bool IsActive
+        +Guid SupersededById
+    }
+    class Trip {
+        +Guid Id
+        +Guid TenantId
+        +string Status
+        +DateTime PlannedStartUtc
+    }
+    class Assignment {
+        +Guid Id
+        +Guid TenantId
+        +Guid TripId
+        +Guid DriverId
+        +Guid VehicleId
+        +string EligibilitySnapshot
+    }
+    class LetterTemplate {
+        +Guid Id
+        +Guid TenantId
+        +string Code
+        +string Language
+        +int Version
+        +bool IsApproved
+    }
+    class LetterRule {
+        +Guid Id
+        +Guid TenantId
+        +Guid RuleKey
+        +int Version
+        +string Status
+        +int OffsetDays
+        +int CoolDownDays
+    }
+    class LetterRuleConflictKey {
+        +Guid Id
+        +Guid TenantId
+        +Guid RuleId
+        +string EventType
+        +string DocumentType
+        +string TemplateCode
+        +string Language
+        +bool IsActive
+    }
+    class Letter {
+        +Guid Id
+        +Guid TenantId
+        +Guid DriverId
+        +Guid RuleId
+        +Guid RuleKey
+        +string EventType
+        +string SubjectReference
+        +string Language
+        +string Status
+        +Guid CreatedByUserId
+    }
+    class LetterSuppression {
+        +Guid Id
+        +Guid TenantId
+        +Guid DriverId
+        +Guid RuleId
+        +Guid RuleKey
+        +string EventType
+        +string SubjectReference
+        +string Reason
+        +DateOnly LiftDate
+        +DateTime EvaluatedAtUtc
+    }
+    class OutboxMessage {
+        +Guid Id
+        +Guid TenantId
+        +Guid LetterId
+        +int Attempts
+        +string Status
+    }
+    class IdempotencyRecord {
+        +Guid Id
+        +Guid TenantId
+        +Guid ActorId
+        +string Key
+        +string RequestHash
+        +int ResponseStatus
+    }
+    class AuditEntry {
+        +Guid Id
+        +Guid TenantId
+        +Guid ActorId
+        +string Entity
+        +string Action
+        +DateTime OccurredUtc
+    }
+    Tenant "1" --> "*" User
+    User "1" --> "*" RefreshToken
+    Tenant "1" --> "*" Driver
+    Tenant "1" --> "*" Vehicle
+    Driver "1" --> "*" Document
+    Vehicle "1" --> "*" Document
+    Tenant "1" --> "*" Trip
+    Trip "1" --> "0..1" Assignment
+    Driver "1" --> "*" Assignment
+    Vehicle "1" --> "*" Assignment
+    Tenant "1" --> "*" LetterTemplate
+    Tenant "1" --> "*" LetterRule
+    LetterTemplate "1" --> "*" LetterRule
+    LetterRule "1" --> "*" LetterRuleConflictKey
+    Letter "*" --> "1" LetterRule
+    Letter "1" --> "*" OutboxMessage
+    Driver "1" --> "*" LetterSuppression
+    LetterRule "1" --> "*" LetterSuppression
+    Tenant "1" --> "*" LetterSuppression
+    Tenant "1" --> "*" AuditEntry
