@@ -1,24 +1,28 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
 
-describe('App', () => {
+describe('App shell', () => {
   beforeEach(async () => {
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
   });
 
-  it('renders the ten-screen navigation', () => {
+  it('shows no navigation before sign-in', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('nav a').length).toBe(10);
+    expect(fixture.nativeElement.querySelectorAll('nav a').length).toBe(0);
   });
 
-  it('shows the product name', () => {
+  it('does not render the staff shell for a guest', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Acme Logistics');
+    expect(fixture.nativeElement.querySelector('[data-testid="main-nav"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="sign-out"]')).toBeNull();
   });
 });

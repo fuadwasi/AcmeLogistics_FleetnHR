@@ -66,8 +66,12 @@ two published rules. Example local users in each company:
 | Driver | `driver@acme.example` | `Driver@12345` |
 
 The Angular console is started with `cd web && npm start` and runs on
-`http://localhost:4200`. It has ten routed screens: dashboard, sign-in, users,
-vehicles, drivers, documents, dispatch, rules, dry run and letters.
+`http://localhost:4200`. It requires sign-in and renders only data returned by
+the API. The menu is built from the signed-in role: company administrators see
+users and audit, fleet managers see vehicles and dispatch, HR officers see rules,
+dry run and letters, and a driver is pointed at the mobile application. Guests
+and forbidden deep links are redirected, and every API call is authorised
+server-side, not just hidden in the interface.
 
 The committed API contract is `docs/api/openapi.yaml`, exported from the running
 service. Swagger UI is at `/swagger` and the JSON document at

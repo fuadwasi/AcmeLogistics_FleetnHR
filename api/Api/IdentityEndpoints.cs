@@ -185,6 +185,7 @@ public static class IdentityEndpoints
 
     private static async Task<IResult> ListUsers(
         AppDbContext db,
+        ITenantContext tenant,
         string? q,
         int? page,
         int? pageSize,
@@ -192,6 +193,11 @@ public static class IdentityEndpoints
     {
         var (p, s) = ApiHelpers.Page(page, pageSize);
         var query = db.Users.AsNoTracking();
+        if (!tenant.IsPlatformAdmin)
+        {
+            query = query.Where(u => u.Role != Roles.PlatformAdmin);
+        }
+
         if (!string.IsNullOrWhiteSpace(q))
         {
             query = query.Where(u => u.Name.Contains(q) || u.Email.Contains(q));
@@ -214,10 +220,18 @@ public static class IdentityEndpoints
     {
         var errors = new List<ValidationError>();
         if (string.IsNullOrWhiteSpace(request.Email)) errors.Add(new("email", "Email is required."));
+        if (string.IsNullOrWhiteSpace(request.Name)) errors.Add(new("name", "Name is required."));
         if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 8)
             errors.Add(new("password", "Password must be at least 8 characters."));
         if (!Roles.All.Contains(request.Role)) errors.Add(new("role", "Use a known role."));
         if (errors.Count > 0) return ApiProblems.Validation(errors);
+
+        if (!CanAssignRole(tenant, request.Role))
+        {
+            return ApiProblems.Forbidden(
+                "ROLE_NOT_GRANTABLE",
+                "Only a platform administrator can grant the platform administrator role.");
+        }
 
         if (await db.Users.AnyAsync(u => u.Email == request.Email, ct))
         {
@@ -239,10 +253,12 @@ public static class IdentityEndpoints
         return Results.Created($"/api/v1/users/{user.Id}", UserDto(user));
     }
 
-    private static async Task<IResult> GetUser(Guid id, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> GetUser(
+        Guid id, AppDbContext db, ITenantContext tenant, CancellationToken ct)
     {
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
-        return user is null ? ApiProblems.NotFound() : Results.Ok(UserDto(user));
+        if (user is null || !CanManageTarget(tenant, user)) return ApiProblems.NotFound();
+        return Results.Ok(UserDto(user));
     }
 
     private static async Task<IResult> UpdateUser(
@@ -253,11 +269,18 @@ public static class IdentityEndpoints
         CancellationToken ct)
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
-        if (user is null) return ApiProblems.NotFound();
+        if (user is null || !CanManageTarget(tenant, user)) return ApiProblems.NotFound();
 
         if (request.Role is not null && !Roles.All.Contains(request.Role))
         {
             return ApiProblems.Validation([new("role", "Use a known role.")]);
+        }
+
+        if (request.Role is not null && !CanAssignRole(tenant, request.Role))
+        {
+            return ApiProblems.Forbidden(
+                "ROLE_NOT_GRANTABLE",
+                "Only a platform administrator can grant the platform administrator role.");
         }
 
         var deactivating = request.IsActive == false && user.IsActive;
@@ -294,7 +317,7 @@ public static class IdentityEndpoints
         CancellationToken ct)
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
-        if (user is null) return ApiProblems.NotFound();
+        if (user is null || !CanManageTarget(tenant, user)) return ApiProblems.NotFound();
         if (user.Id == tenant.UserId)
         {
             return ApiProblems.Conflict("SELF_DEACTIVATION_FORBIDDEN", "You cannot deactivate your own account.");
@@ -325,4 +348,10 @@ public static class IdentityEndpoints
         user.IsActive,
         user.CreatedAtUtc
     };
+
+    private static bool CanAssignRole(ITenantContext tenant, string role) =>
+        role != Roles.PlatformAdmin || tenant.IsPlatformAdmin;
+
+    private static bool CanManageTarget(ITenantContext tenant, User target) =>
+        target.Role != Roles.PlatformAdmin || tenant.IsPlatformAdmin;
 }

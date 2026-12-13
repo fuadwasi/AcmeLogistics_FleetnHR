@@ -14,9 +14,10 @@ the selection is printed on every run and recorded as a deviation below.
 |---|---|
 | `dotnet build` | 0 errors |
 | Unit tests | 20 passed, 0 failed |
-| API tests | 40 passed, 0 failed |
+| API tests | 53 passed, 0 failed |
 | Angular unit tests | 12 passed, 0 failed |
-| Playwright UI tests | 11 passed, 0 failed |
+| Access-control API tests | 13 of the 53 above |
+| Playwright UI tests | 9 passed, 0 failed |
 | API line coverage | 80.59 percent |
 | Console line coverage | 100 percent |
 | `dotnet format --verify-no-changes` | exit 0 |
@@ -39,9 +40,9 @@ Build succeeded.
 0 Error(s)
 
 Passed! - Failed: 0, Passed: 20 - Acme.UnitTests.dll
-Passed! - Failed: 0, Passed: 40 - Acme.ApiTests.dll
-Test Files 2 passed, Tests 12 passed - Angular
-11 passed - Playwright
+Passed! - Failed: 0, Passed: 53 - Acme.ApiTests.dll
+Test Files 3 passed, Tests 12 passed - Angular
+9 passed - Playwright
 
 API line coverage: 80.59%
 Console coverage: 100% statements, 100% branches, 100% functions, 100% lines
@@ -172,9 +173,11 @@ packages for either project.
 - `tests/api/IdempotencyTests.cs`
 - `tests/api/FleetAndRulesTests.cs`
 - `tests/api/OutboxTests.cs`
+- `tests/api/AccessControlTests.cs`
 - `web/src/app/app.spec.ts`
 - `web/src/app/screen.spec.ts`
-- `e2e/tests/screens.spec.ts`
+- `e2e/tests/access-control.spec.ts`
+- `e2e/live-check.mjs`, `live-check2.mjs`, `live-check3.mjs` (hosted verification)
 
 ## Lint configuration files
 

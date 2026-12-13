@@ -127,6 +127,9 @@ public static class RuleEndpoints
     private static async Task<IResult> CreateRule(
         RuleRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
     {
+        var errors = RuleErrors(request);
+        if (errors.Count > 0) return ApiProblems.Validation(errors);
+
         var rule = new LetterRule
         {
             TenantId = tenant.TenantId,
@@ -163,6 +166,9 @@ public static class RuleEndpoints
         {
             return ApiProblems.Conflict("RULE_IMMUTABLE", "A published rule cannot be edited. Publish a new version.");
         }
+
+        var errors = RuleErrors(request);
+        if (errors.Count > 0) return ApiProblems.Validation(errors);
 
         var before = RuleDto(rule);
         rule.Name = request.Name;
@@ -532,4 +538,21 @@ public static class RuleEndpoints
         rule.DisabledAtUtc,
         rule.DisableReason
     };
+
+    private static List<ValidationError> RuleErrors(RuleRequest request)
+    {
+        var errors = new List<ValidationError>();
+        if (string.IsNullOrWhiteSpace(request.Name)) errors.Add(new("name", "Name is required."));
+        if (!RuleEvents.All.Contains(request.EventType))
+            errors.Add(new("eventType", "Use a known event type."));
+        if (!DocumentTypes.All.Contains(request.DocumentType))
+            errors.Add(new("documentType", "Use a known document type."));
+        if (request.Direction is not ("before" or "after"))
+            errors.Add(new("direction", "Use before or after."));
+        if (string.IsNullOrWhiteSpace(request.TemplateCode))
+            errors.Add(new("templateCode", "Template code is required."));
+        if (string.IsNullOrWhiteSpace(request.RecipientRoles))
+            errors.Add(new("recipientRoles", "At least one recipient role is required."));
+        return errors;
+    }
 }

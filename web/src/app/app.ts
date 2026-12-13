@@ -1,5 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from './core/auth.service';
+import { navFor } from './core/navigation';
 
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
@@ -8,16 +10,13 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   templateUrl: './app.html',
 })
 export class App {
-  protected readonly nav = [
-    { path: '/dashboard', label: 'Dashboard' },
-    { path: '/sign-in', label: 'Sign in' },
-    { path: '/users', label: 'Users' },
-    { path: '/vehicles', label: 'Vehicles' },
-    { path: '/drivers', label: 'Drivers' },
-    { path: '/documents', label: 'Documents' },
-    { path: '/dispatch', label: 'Dispatch' },
-    { path: '/rules', label: 'Rules' },
-    { path: '/dry-run', label: 'Dry run' },
-    { path: '/letters', label: 'Letters' },
-  ];
+  protected readonly auth = inject(AuthService);
+  protected readonly nav = computed(() => navFor(this.auth.role()));
+  protected readonly roleLabel = computed(() =>
+    (this.auth.role() ?? 'signed out').replace(/_/g, ' '),
+  );
+
+  protected signOut(): void {
+    this.auth.logout();
+  }
 }

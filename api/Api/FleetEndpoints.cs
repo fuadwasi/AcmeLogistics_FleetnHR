@@ -31,7 +31,7 @@ public static class FleetEndpoints
         api.MapGet("/assignments", ListAssignments).RequireAuthorization("FleetManager");
         api.MapPost("/assignments", CreateAssignment).RequireAuthorization("FleetManager");
         api.MapDelete("/assignments/{id:guid}", CancelAssignment).RequireAuthorization("FleetManager");
-        api.MapGet("/trips", ListTrips).RequireAuthorization("Staff");
+        api.MapGet("/trips", ListTrips).RequireAuthorization("FleetManager");
     }
 
     private static async Task<IResult> ListVehicles(
@@ -55,10 +55,8 @@ public static class FleetEndpoints
     private static async Task<IResult> CreateVehicle(
         VehicleRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Registration))
-        {
-            return ApiProblems.Validation([new("registration", "Registration is required.")]);
-        }
+        var errors = VehicleErrors(request);
+        if (errors.Count > 0) return ApiProblems.Validation(errors);
 
         if (await db.Vehicles.AnyAsync(v => v.Registration == request.Registration, ct))
         {
@@ -92,6 +90,10 @@ public static class FleetEndpoints
     {
         var vehicle = await db.Vehicles.FirstOrDefaultAsync(v => v.Id == id, ct);
         if (vehicle is null) return ApiProblems.NotFound();
+
+        var errors = VehicleErrors(request);
+        if (errors.Count > 0) return ApiProblems.Validation(errors);
+
         if (await db.Vehicles.AnyAsync(v => v.Id != id && v.Registration == request.Registration, ct))
         {
             return ApiProblems.Conflict("DUPLICATE_REGISTRATION", "A vehicle with this registration already exists.");
@@ -135,6 +137,8 @@ public static class FleetEndpoints
         if (string.IsNullOrWhiteSpace(request.Code)) errors.Add(new("code", "Code is required."));
         if (string.IsNullOrWhiteSpace(request.NameEn)) errors.Add(new("nameEn", "English name is required."));
         if (string.IsNullOrWhiteSpace(request.NameBn)) errors.Add(new("nameBn", "Bangla name is required."));
+        if (string.IsNullOrWhiteSpace(request.LicenceNumber))
+            errors.Add(new("licenceNumber", "Licence number is required."));
         if (request.PreferredLanguage is not ("bn" or "en"))
             errors.Add(new("preferredLanguage", "Use bn or en."));
         if (errors.Count > 0) return ApiProblems.Validation(errors);
@@ -179,8 +183,17 @@ public static class FleetEndpoints
     {
         var driver = await db.Drivers.FirstOrDefaultAsync(d => d.Id == id, ct);
         if (driver is null) return ApiProblems.NotFound();
+
+        var errors = new List<ValidationError>();
+        if (string.IsNullOrWhiteSpace(request.Code)) errors.Add(new("code", "Code is required."));
+        if (string.IsNullOrWhiteSpace(request.NameEn)) errors.Add(new("nameEn", "English name is required."));
+        if (string.IsNullOrWhiteSpace(request.NameBn)) errors.Add(new("nameBn", "Bangla name is required."));
+        if (string.IsNullOrWhiteSpace(request.LicenceNumber))
+            errors.Add(new("licenceNumber", "Licence number is required."));
         if (request.PreferredLanguage is not ("bn" or "en"))
-            return ApiProblems.Validation([new("preferredLanguage", "Use bn or en.")]);
+            errors.Add(new("preferredLanguage", "Use bn or en."));
+        if (errors.Count > 0) return ApiProblems.Validation(errors);
+
         if (await db.Drivers.AnyAsync(d => d.Id != id && d.Code == request.Code, ct))
         {
             return ApiProblems.Conflict("DUPLICATE_DRIVER_CODE", "A driver with this code already exists.");
@@ -212,7 +225,8 @@ public static class FleetEndpoints
         var total = await query.CountAsync(ct);
         var rows = await query.OrderByDescending(d => d.CreatedAtUtc)
             .Skip((p - 1) * s).Take(s).ToListAsync(ct);
-        var items = rows.Select(d => DocumentDto(d, DateTime.UtcNow)).ToList();
+        var ownerLabels = await OwnerLabels(db, rows, ct);
+        var items = rows.Select(d => DocumentDto(d, DateTime.UtcNow, ownerLabels.GetValueOrDefault(d.Id))).ToList();
         return ApiHelpers.Page(items, p, s, total);
     }
 
@@ -222,6 +236,8 @@ public static class FleetEndpoints
         var errors = new List<ValidationError>();
         if (!DocumentTypes.All.Contains(request.DocumentType))
             errors.Add(new("documentType", "Use licence, registration or insurance."));
+        if (string.IsNullOrWhiteSpace(request.Number))
+            errors.Add(new("number", "Document number is required."));
         if (request.DocumentType == DocumentTypes.Licence && request.DriverId is null)
             errors.Add(new("driverId", "A licence requires a driver."));
         if (request.DocumentType is DocumentTypes.Registration or DocumentTypes.Insurance && request.VehicleId is null)
@@ -272,7 +288,9 @@ public static class FleetEndpoints
     private static async Task<IResult> GetDocument(Guid id, AppDbContext db, CancellationToken ct)
     {
         var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, ct);
-        return document is null ? ApiProblems.NotFound() : Results.Ok(DocumentDto(document, DateTime.UtcNow));
+        if (document is null) return ApiProblems.NotFound();
+        var labels = await OwnerLabels(db, [document], ct);
+        return Results.Ok(DocumentDto(document, DateTime.UtcNow, labels.GetValueOrDefault(document.Id)));
     }
 
     private static async Task<IResult> Eligibility(
@@ -407,6 +425,20 @@ public static class FleetEndpoints
         vehicle.IsActive
     };
 
+    private static List<ValidationError> VehicleErrors(VehicleRequest request)
+    {
+        var errors = new List<ValidationError>();
+        if (string.IsNullOrWhiteSpace(request.Registration))
+            errors.Add(new("registration", "Registration is required."));
+        if (string.IsNullOrWhiteSpace(request.Make))
+            errors.Add(new("make", "Make is required."));
+        if (string.IsNullOrWhiteSpace(request.Model))
+            errors.Add(new("model", "Model is required."));
+        if (request.Year is < 1900 or > 2100)
+            errors.Add(new("year", "Year must be between 1900 and 2100."));
+        return errors;
+    }
+
     private static object DriverDto(Driver driver, string? licenceStatus) => new
     {
         driver.Id,
@@ -421,7 +453,7 @@ public static class FleetEndpoints
         licenceStatus
     };
 
-    private static object DocumentDto(Document document, DateTime nowUtc) => new
+    private static object DocumentDto(Document document, DateTime nowUtc, string? owner = null) => new
     {
         document.Id,
         document.DriverId,
@@ -432,6 +464,43 @@ public static class FleetEndpoints
         document.ExpiryDate,
         document.IsActive,
         document.SupersededById,
-        status = ApiHelpers.DocumentStatus(document, nowUtc)
+        status = ApiHelpers.DocumentStatus(document, nowUtc),
+        owner
     };
+
+    private static async Task<Dictionary<Guid, string>> OwnerLabels(
+        AppDbContext db, IReadOnlyCollection<Document> documents, CancellationToken ct)
+    {
+        var driverIds = documents.Where(d => d.DriverId is not null).Select(d => d.DriverId!.Value).Distinct().ToList();
+        var vehicleIds = documents.Where(d => d.VehicleId is not null).Select(d => d.VehicleId!.Value).Distinct().ToList();
+
+        var drivers = driverIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Drivers.AsNoTracking()
+                .Where(d => driverIds.Contains(d.Id))
+                .Select(d => new { d.Id, d.NameEn })
+                .ToDictionaryAsync(d => d.Id, d => d.NameEn, ct);
+
+        var vehicles = vehicleIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Vehicles.AsNoTracking()
+                .Where(v => vehicleIds.Contains(v.Id))
+                .Select(v => new { v.Id, v.Registration })
+                .ToDictionaryAsync(v => v.Id, v => v.Registration, ct);
+
+        var labels = new Dictionary<Guid, string>();
+        foreach (var document in documents)
+        {
+            if (document.DriverId is not null && drivers.TryGetValue(document.DriverId.Value, out var driver))
+            {
+                labels[document.Id] = driver;
+            }
+            else if (document.VehicleId is not null && vehicles.TryGetValue(document.VehicleId.Value, out var vehicle))
+            {
+                labels[document.Id] = vehicle;
+            }
+        }
+
+        return labels;
+    }
 }

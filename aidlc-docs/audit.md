@@ -299,3 +299,15 @@
 **Context**: "The demo is live and the previous site is removed but recoverable from the backup. Firewall rules were not modified."
 
 ---
+
+## CONSTRUCTION - Access-control audit and console rebuild
+
+**Timestamp**: 2026-12-13T18:00:00Z
+
+**User Input**: "there is huge issue on the system. without login no data will be shown to the guests. also user can only see the information which they have access only other option should not be shown to them. I think there are a large number of bug on the ui and access control, permission. can you please check, find the issues, list them down, prepare a plan to fix them, fix the code and redeploy the system and repeat this step for me untill there is any issue?"
+
+**AI Response**: "Audited both layers and recorded 20 findings in `aidlc-docs/construction/access-control/access-control-audit.md`. The console was entirely static: every route rendered fixed sample data, there was no auth service, no guards, no role-filtered menu and no error handling, so guests saw names and plates without signing in. The API allowed a company administrator to grant the platform administrator role (privilege escalation), exposed platform accounts to them, and dereferenced nullable fields on update so bad input returned 500. Rebuilt the console with an auth service, bearer interceptor with single-flight refresh, auth and role guards, role-derived navigation and twelve API-backed screens with loading, empty and error states. Fixed the API role rules (403 ROLE_NOT_GRANTABLE, 404 for hidden platform accounts), added required-field validation and made trips fleet-only. Added 13 access-control API tests, 9 Playwright auth/role tests and three live verification suites. Redeployed to the host and verified 41 browser checks plus role probes: guest redirect and 401, no data before sign-in, per-role navigation and 403 deep links, platform-only companies, escalation refusal, vehicle create/deactivate, document owner labels, safe returnUrl, silent refresh and dry run."
+
+**Context**: "All reported permission and UI issues are fixed and verified on the live host; repeated audit passes found no remaining failures."
+
+---

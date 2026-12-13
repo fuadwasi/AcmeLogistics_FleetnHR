@@ -100,7 +100,28 @@ curl -s https://erp.radiowavehub.com/health/ready
 The API migrates on startup, so schema changes apply automatically. Keep the
 environment file unchanged unless a secret or connection value changes.
 
-## 7. Known limitations
+## 7. Console access control rebuild
+
+On 2026-12-13 the console was rebuilt and redeployed because the first version
+rendered fixed sample data and had no authentication. The current build:
+
+- requires sign-in on every screen; guests are redirected to `/sign-in` and the
+  API answers 401 until a token is presented;
+- builds the navigation from the signed-in role, so no role sees a link it
+  cannot open; a forbidden deep link renders the 403 page;
+- refreshes an expired access token once, then clears the session if the refresh
+  fails;
+- hides platform accounts from company administrators and refuses a platform
+  role grant with 403 `ROLE_NOT_GRANTABLE`;
+- restricts trips and assignments to fleet roles, and keeps drivers, documents,
+  rules, letters and audit inside their own policies.
+
+Redeploy used the same native layout: `/opt/acme-logistics` was replaced and
+`acme-logistics-api.service` restarted; nginx was untouched. Verification ran
+through a headless browser against the public URL (41 checks across
+`e2e/live-check*.mjs`) plus API status probes.
+
+## 8. Known limitations
 
 1. Single host, no TLS termination inside the app, no load balancer.
 2. No SMTP relay is configured, so letters retry and dead-letter by design; that

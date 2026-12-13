@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "scripts": {
     "test": "playwright test",
-    "format:check": "prettier --check \"**/*.ts\"",
-    "format": "prettier --write \"**/*.ts\""
+    "format:check": "prettier --check \"**/*.{ts,mjs}\"",
+    "format": "prettier --write \"**/*.{ts,mjs}\""
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",

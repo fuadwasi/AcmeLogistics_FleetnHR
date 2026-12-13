@@ -47,12 +47,14 @@ migration and the idempotent seed itself.
 ## How to test it
 
 ```sh
-make test    # 20 unit, 40 API, 12 Angular, 11 Playwright, with coverage
+make test    # 20 unit, 53 API, 12 Angular, 9 Playwright, with coverage
 make lint    # dotnet format, ng lint, Prettier for web and e2e
 ```
 
-Current results: all suites pass, API line coverage 80.59 percent, console
-coverage 100 percent, no vulnerable NuGet packages.
+Current results: all suites pass, API line coverage above 80 percent, console
+coverage 100 percent, no vulnerable NuGet packages. The hosted console requires
+sign-in; a guest is redirected and receives no records, and each role sees only
+its own navigation and data.
 
 ## Graded behaviours
 
@@ -83,7 +85,8 @@ stored in the repository.
   the running API. It lists 37 paths and 50 operations and matches every route
   the code maps.
 - `aidlc-docs/` holds the full AI-DLC record: requirements, design, units,
-  construction, build and test evidence, and the operations runbook.
+  construction, build and test evidence, the access-control audit and the
+  operations runbook.
 - LocalDB is a documented fallback, used only when the Docker engine cannot
   start Linux containers. Both paths are SQL Server and run the same migration,
   constraints, indexes, query filters and seed.
