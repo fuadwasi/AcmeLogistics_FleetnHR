@@ -52,6 +52,297 @@ async function mockApi(page: Page, options: { rejectLogin?: boolean } = {}) {
       return;
     }
 
+    if (path === '/api/v1/dashboard/summary') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          expiringDocuments: [
+            {
+              id: 'doc-x',
+              documentType: 'licence',
+              number: 'LIC-1',
+              owner: 'Karim',
+              expiryDate: '2026-12-20',
+              status: 'expiring',
+            },
+          ],
+          pendingLetters: [
+            {
+              id: 'letter-1',
+              subject: 'Pending letter',
+              language: 'bn',
+              status: 'queued',
+              issuedAtUtc: '2026-12-14T00:00:00Z',
+            },
+          ],
+          deadLetters: [
+            {
+              id: 'letter-2',
+              subject: 'Dead letter',
+              language: 'en',
+              status: 'dead_letter',
+              issuedAtUtc: '2026-12-13T00:00:00Z',
+            },
+          ],
+          counts: { expiringDocuments: 1, pendingLetters: 1, deadLetters: 1 },
+        }),
+      });
+      return;
+    }
+
+    if (path === '/api/v1/templates') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              id: 'tpl-en',
+              code: 'LICENCE_WARNING',
+              language: 'en',
+              version: 1,
+              isApproved: true,
+              approvedAtUtc: null,
+            },
+            {
+              id: 'tpl-bn',
+              code: 'LICENCE_WARNING',
+              language: 'bn',
+              version: 1,
+              isApproved: true,
+              approvedAtUtc: null,
+            },
+          ],
+          page: 1,
+          pageSize: 100,
+          total: 2,
+        }),
+      });
+      return;
+    }
+
+    if (path === '/api/v1/warnings') {
+      await route.fulfill({
+        status: request.method() === 'POST' ? 201 : 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          request.method() === 'POST'
+            ? { id: 'warning-new', driverId: 'driver-ok', reason: 'Recorded' }
+            : {
+                items: [
+                  {
+                    id: 'warning-1',
+                    driverId: 'driver-ok',
+                    driverName: 'Eligible Driver',
+                    driverCode: 'D-OK',
+                    reason: 'Late departure',
+                    createdAtUtc: '2026-12-14T00:00:00Z',
+                  },
+                ],
+                page: 1,
+                pageSize: 20,
+                total: 1,
+              },
+        ),
+      });
+      return;
+    }
+
+    if (path === '/api/v1/rules' && request.method() === 'GET') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              id: 'rule-draft',
+              ruleKey: 'lineage-1',
+              version: 1,
+              name: 'Draft rule',
+              eventType: 'licence_expiry',
+              documentType: 'licence',
+              direction: 'before',
+              offsetDays: 14,
+              coolDownDays: 30,
+              templateCode: 'LICENCE_WARNING',
+              recipientRoles: 'driver',
+              status: 'draft',
+              publishedAtUtc: null,
+              disabledAtUtc: null,
+            },
+            {
+              id: 'rule-live',
+              ruleKey: 'lineage-2',
+              version: 1,
+              name: 'Published rule',
+              eventType: 'licence_expiry',
+              documentType: 'licence',
+              direction: 'before',
+              offsetDays: 14,
+              coolDownDays: 30,
+              templateCode: 'LICENCE_WARNING',
+              recipientRoles: 'driver',
+              status: 'published',
+              publishedAtUtc: '2026-12-13T00:00:00Z',
+              disabledAtUtc: null,
+            },
+          ],
+          page: 1,
+          pageSize: 50,
+          total: 2,
+        }),
+      });
+      return;
+    }
+
+    if (path.endsWith('/dry-run')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          rule: 'Published rule',
+          from: '2026-12-14',
+          to: '2027-02-12',
+          candidates: [
+            {
+              driverId: 'driver-ok',
+              driverName: 'Eligible Driver',
+              driverNameBn: 'যোগ্য',
+              documentType: 'licence',
+              documentNumber: 'LIC-1',
+              subjectReference: 'licence:LIC-1',
+              fireDate: '2026-12-20',
+              language: 'en',
+              wouldSend: true,
+              suppressed: false,
+              reason: null,
+            },
+          ],
+          summary: { wouldSend: 1, suppressed: 0, skipped: 0 },
+        }),
+      });
+      return;
+    }
+
+    if (path === '/api/v1/assignments' && request.method() === 'POST') {
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          title: 'DOCUMENT_EXPIRED',
+          status: 409,
+          code: 'DOCUMENT_EXPIRED',
+          detail: 'The registration is not valid in Dhaka.',
+        }),
+      });
+      return;
+    }
+
+    if (
+      path.endsWith('/new-version') ||
+      path.endsWith('/run') ||
+      path.endsWith('/disable') ||
+      path.endsWith('/publish') ||
+      path.endsWith('/validate')
+    ) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          path.endsWith('/run')
+            ? { issued: 1, suppressed: 0, skipped: 0 }
+            : path.endsWith('/validate')
+              ? { valid: true, errors: [] }
+              : { ok: true },
+        ),
+      });
+      return;
+    }
+
+    if (path.endsWith('/versions')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 'rule-live', version: 2, status: 'draft', publishedAtUtc: null },
+          {
+            id: 'rule-old',
+            version: 1,
+            status: 'superseded',
+            publishedAtUtc: '2026-12-01T00:00:00Z',
+          },
+        ]),
+      });
+      return;
+    }
+
+    if (path.match(/^\/api\/v1\/letters\/[0-9a-z-]+\/print$/)) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><body><h1>Print letter</h1><p>Body</p></body></html>',
+      });
+      return;
+    }
+
+    if (path.match(/^\/api\/v1\/letters\/[0-9a-z-]+$/)) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          letter: {
+            id: 'letter-1',
+            driverId: 'driver-ok',
+            eventType: 'licence_expiry',
+            subjectReference: 'licence:LIC-1:2026-01-01',
+            language: 'en',
+            subject: 'Print letter',
+            body: 'Body text',
+            status: 'queued',
+            issuedAtUtc: '2026-12-14T00:00:00Z',
+            ruleId: 'rule-live',
+          },
+          attempts: [],
+        }),
+      });
+      return;
+    }
+
+    if (path === '/api/v1/letters') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              id: 'letter-1',
+              driverId: 'driver-ok',
+              eventType: 'licence_expiry',
+              subjectReference: 'ref',
+              language: 'en',
+              subject: 'Print letter',
+              status: 'queued',
+              issuedAtUtc: '2026-12-14T00:00:00Z',
+            },
+          ],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+        }),
+      });
+      return;
+    }
+
+    if (path.startsWith('/api/v1/rules/') && request.method() === 'PUT') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true }),
+      });
+      return;
+    }
+
     if (path === '/api/v1/dispatch/options') {
       await route.fulfill({
         status: 200,
@@ -604,4 +895,104 @@ test('fleet manager creates a trip from the Trips screen', async ({ page }) => {
   expect(String(posted!.reference)).toContain('TRIP-');
   expect(posted!.origin).toBe('Dhaka Depot');
   expect(posted!.destination).toBe('Sylhet');
+});
+
+test('HR edits a draft rule, runs a published rule and disables with a reason', async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  await mockApi(page);
+  page.on('request', (request) => {
+    const url = request.url();
+    if (request.method() !== 'GET' && url.includes('/api/v1/rules/')) {
+      calls.push(`${request.method()} ${new URL(url).pathname}`);
+    }
+  });
+
+  await signIn(page, 'hr@acme.example');
+  await page.goto('/rules');
+  await page.waitForSelector('[data-testid="rules-table"]');
+
+  const draftRow = page.locator('[data-testid="rules-table"] tbody tr', { hasText: 'Draft rule' });
+  await draftRow.getByRole('button', { name: 'Edit' }).click();
+  await page.fill('#r-offset', '21');
+  await page.locator('[data-testid="save-rule"]').click();
+  await expect(page.locator('[data-testid="rules-notice"]')).toContainText('saved');
+  expect(calls).toContain('PUT /api/v1/rules/rule-draft');
+
+  const liveRow = page.locator('[data-testid="rules-table"] tbody tr', {
+    hasText: 'Published rule',
+  });
+  await liveRow.locator('[data-testid="run-rule"]').click();
+  await expect(page.locator('[data-testid="rules-notice"]')).toContainText('issued 1');
+  expect(calls).toContain('POST /api/v1/rules/rule-live/run');
+
+  await liveRow.locator('[data-testid="rule-history"]').click();
+  const versions = page.locator('[data-testid="versions-table"]');
+  await expect(versions).toBeVisible();
+  await expect(versions).toContainText('2');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+  await liveRow.locator('[data-testid="disable-rule"]').click();
+  await page.fill('#disable-reason', 'Policy replaced');
+  await page.locator('[data-testid="confirm-disable"]').click();
+  await expect(page.locator('[data-testid="rules-notice"]')).toContainText('disabled');
+  expect(calls).toContain('POST /api/v1/rules/rule-live/disable');
+});
+
+test('HR opens the print view for a letter', async ({ page }) => {
+  await mockApi(page);
+  await signIn(page, 'hr@acme.example');
+  await page.goto('/letters');
+  await page.waitForSelector('[data-testid="letters-table"]');
+
+  await page.getByRole('button', { name: 'Open' }).click();
+  await expect(page.locator('[data-testid="letter-detail"]')).toBeVisible();
+  await page.locator('[data-testid="print-letter"]').click();
+
+  const frame = page.locator('iframe[title="Print view"]');
+  await expect(frame).toBeVisible();
+  await expect(frame).toHaveAttribute('src', /^blob:/);
+});
+
+test('dashboard shows expiring, pending and dead-letter lists', async ({ page }) => {
+  await mockApi(page);
+  await signIn(page, 'company@acme.example');
+  await expect(page.getByText('Expiring documents')).toBeVisible();
+  await expect(page.getByText('Pending letters')).toBeVisible();
+  await expect(page.getByText('Dead letters')).toBeVisible();
+  await expect(page.getByText('Dead letter', { exact: true })).toBeVisible();
+});
+
+test('dispatch refuses an assignment and shows the reason', async ({ page }) => {
+  await mockApi(page);
+  await signIn(page, 'fleet@acme.example');
+  await page.goto('/dispatch');
+  await page.waitForSelector('[data-testid="trips-table"]');
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-testid="driver-select"] option').length > 1,
+    { timeout: 15000 },
+  );
+
+  await page.selectOption('#trip', { index: 1 });
+  await page.selectOption('[data-testid="driver-select"]', { index: 1 });
+  await page.selectOption('[data-testid="vehicle-select"]', { index: 1 });
+  await page.locator('[data-testid="assign-trip"]').click();
+
+  await expect(page.locator('[data-testid="dispatch-error"]')).toContainText('not valid in Dhaka');
+  await expect(page.locator('[data-testid="dispatch-notice"]')).toHaveCount(0);
+});
+
+test('dry run shows the would-send summary', async ({ page }) => {
+  await mockApi(page);
+  await signIn(page, 'hr@acme.example');
+  await page.goto('/dry-run');
+  await page.waitForSelector('[data-testid="run-dry-run"]');
+
+  await page.locator('[data-testid="run-dry-run"]').click();
+
+  const summary = page.locator('[data-testid="dry-run-summary"]');
+  await expect(summary).toBeVisible();
+  await expect(summary).toContainText('1');
+  await expect(page.getByText('Nothing was written or sent.')).toBeVisible();
 });

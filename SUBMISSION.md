@@ -47,7 +47,7 @@ migration and the idempotent seed itself.
 ## How to test it
 
 ```sh
-make test    # 20 unit, 71 API, 12 Angular, 18 Playwright, with coverage
+make test    # 20 unit, 84 API, 12 Angular, 23 Playwright, with coverage
 make lint    # dotnet format, ng lint, Prettier for web and e2e
 ```
 
@@ -82,7 +82,7 @@ stored in the repository.
 ## Notes
 
 - `docs/api/openapi.yaml` is the committed OpenAPI 3.1 document, exported from
-  the running API. It lists 41 paths and 55 operations and matches every route
+  the running API. It lists 46 paths and 61 operations and matches every route
   the code maps.
 - `aidlc-docs/` holds the full AI-DLC record: requirements, design, units,
   construction, build and test evidence, the access-control audit and the

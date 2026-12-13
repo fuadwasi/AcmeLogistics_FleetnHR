@@ -62,6 +62,7 @@ public static class Seed
         {
             await BackfillEmployeeIdsAsync(db, cancellationToken);
             await BackfillTripRoutesAsync(db, cancellationToken);
+            await EnsureWarningRuleAsync(db, cancellationToken);
             return;
         }
 
@@ -221,6 +222,57 @@ public static class Seed
         };
         db.Trips.Add(firstTrip);
         await db.SaveChangesAsync(cancellationToken);
+        await EnsureWarningRuleAsync(db, cancellationToken);
+    }
+
+    private static async Task EnsureWarningRuleAsync(AppDbContext db, CancellationToken ct)
+    {
+        var tenants = await db.Tenants.IgnoreQueryFilters().ToListAsync(ct);
+        var created = false;
+        foreach (var tenant in tenants)
+        {
+            var exists = await db.LetterRules.IgnoreQueryFilters()
+                .AnyAsync(r => r.TenantId == tenant.Id && r.EventType == RuleEvents.Warning, ct);
+            if (exists) continue;
+
+            var rule = new LetterRule
+            {
+                TenantId = tenant.Id,
+                RuleKey = Guid.NewGuid(),
+                Version = 1,
+                Name = "Driver warning",
+                EventType = RuleEvents.Warning,
+                DocumentType = DocumentTypes.None,
+                Direction = "before",
+                OffsetDays = 0,
+                CoolDownDays = 30,
+                TemplateCode = "DRIVER_WARNING",
+                LanguagePolicy = "driver_preferred",
+                RecipientRoles = "driver,fleet_manager",
+                Status = RuleStatuses.Published,
+                PublishedAtUtc = DateTime.UtcNow
+            };
+            db.LetterRules.Add(rule);
+            foreach (var language in new[] { "en", "bn" })
+            {
+                db.LetterRuleConflictKeys.Add(new LetterRuleConflictKey
+                {
+                    TenantId = tenant.Id,
+                    RuleId = rule.Id,
+                    EventType = rule.EventType,
+                    DocumentType = rule.DocumentType,
+                    TemplateCode = rule.TemplateCode,
+                    Language = language,
+                    IsActive = true
+                });
+            }
+            created = true;
+        }
+
+        if (created)
+        {
+            await db.SaveChangesAsync(ct);
+        }
     }
 
     private static async Task BackfillTripRoutesAsync(AppDbContext db, CancellationToken ct)

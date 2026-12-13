@@ -26,6 +26,13 @@ paths:
       responses:
         '200':
           description: OK
+  /api/v1/dashboard/summary:
+    get:
+      tags:
+      - DashboardEndpoints
+      responses:
+        '200':
+          description: OK
   /api/v1/auth/login:
     post:
       tags:
@@ -779,6 +786,34 @@ paths:
       responses:
         '200':
           description: OK
+  /api/v1/rules/{id}/new-version:
+    post:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/rules/{id}/versions:
+    get:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
   /api/v1/rules/{id}/dry-run:
     post:
       tags:
@@ -873,6 +908,56 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LetterResendRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/letters/{id}/print:
+    get:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/warnings:
+    get:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+    post:
+      tags:
+      - RuleEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WarningRequest'
         required: true
       responses:
         '200':
@@ -1215,8 +1300,20 @@ components:
           type:
           - 'null'
           - boolean
+    WarningRequest:
+      required:
+      - driverId
+      - reason
+      type: object
+      properties:
+        driverId:
+          type: string
+          format: uuid
+        reason:
+          type: string
 tags:
 - name: Acme.Api
+- name: DashboardEndpoints
 - name: IdentityEndpoints
 - name: FleetEndpoints
 - name: MobileEndpoints

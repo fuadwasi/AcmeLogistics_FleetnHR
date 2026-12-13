@@ -1,5 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ApiService } from '../core/api.service';
+import { Modal } from '../core/modal';
 import { LetterRow, describeError } from '../core/models';
 
 interface Delivery {
@@ -19,7 +21,7 @@ interface LetterDetail {
 
 @Component({
   selector: 'app-letters',
-  imports: [],
+  imports: [Modal],
   template: `
     <header class="page-head">
       <div>
@@ -31,6 +33,19 @@ interface LetterDetail {
 
     @if (error()) {
       <p class="banner error" data-testid="letters-error">{{ error() }}</p>
+    }
+
+    @if (printView(); as sheet) {
+      <app-modal [title]="'Print: ' + sheet.name" (closed)="closePrint()">
+        <iframe
+          [src]="sheet.url"
+          title="Print view"
+          style="width:100%;height:65vh;border:1px solid var(--line)"
+        ></iframe>
+        <div class="modal-actions">
+          <button type="button" class="ghost" (click)="closePrint()">Close</button>
+        </div>
+      </app-modal>
     }
     @if (notice()) {
       <p class="banner ok">{{ notice() }}</p>
@@ -106,6 +121,15 @@ interface LetterDetail {
             <p style="margin-top:12px">
               <button
                 type="button"
+                (click)="print()"
+                [disabled]="busy()"
+                data-testid="print-letter"
+              >
+                Print view
+              </button>
+              <button
+                type="button"
+                class="ghost"
                 (click)="resend()"
                 [disabled]="busy()"
                 data-testid="resend-letter"
@@ -123,6 +147,7 @@ interface LetterDetail {
 })
 export class LettersPage {
   private readonly api = inject(ApiService);
+  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly rows = signal<LetterRow[]>([]);
   protected readonly detail = signal<LetterDetail | null>(null);
@@ -130,6 +155,11 @@ export class LettersPage {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
+  protected readonly printView = signal<{
+    url: SafeResourceUrl;
+    objectUrl: string;
+    name: string;
+  } | null>(null);
 
   constructor() {
     void this.load();
@@ -142,6 +172,33 @@ export class LettersPage {
       this.detail.set(await this.api.get<LetterDetail>(`/api/v1/letters/${row.id}`));
     } catch (error) {
       this.error.set(describeError(error));
+    }
+  }
+
+  protected async print(): Promise<void> {
+    const selected = this.detail();
+    if (!selected) return;
+
+    this.error.set('');
+    try {
+      const blob = await this.api.getBlob(`/api/v1/letters/${selected.letter.id}/print`);
+      const objectUrl = URL.createObjectURL(blob);
+      this.closePrint();
+      this.printView.set({
+        url: this.sanitizer.bypassSecurityTrustResourceUrl(objectUrl),
+        objectUrl,
+        name: selected.letter.subject,
+      });
+    } catch (error) {
+      this.error.set(describeError(error));
+    }
+  }
+
+  protected closePrint(): void {
+    const current = this.printView();
+    if (current) {
+      URL.revokeObjectURL(current.objectUrl);
+      this.printView.set(null);
     }
   }
 

@@ -41,6 +41,8 @@ public sealed class OutboxDispatcher(
         int batchSize = 20,
         CancellationToken cancellationToken = default)
     {
+        var letters = await _db.Letters.IgnoreQueryFilters().ToDictionaryAsync(l => l.Id, cancellationToken);
+
         var due = await _db.OutboxMessages
             .IgnoreQueryFilters()
             .Where(m => (m.Status == "pending" || m.Status == "failed") &&
@@ -58,6 +60,10 @@ public sealed class OutboxDispatcher(
                 message.SentAtUtc = nowUtc;
                 message.LastError = null;
                 message.NextAttemptUtc = null;
+                if (letters.TryGetValue(message.LetterId, out var sentLetter))
+                {
+                    sentLetter.Status = LetterStatuses.Sent;
+                }
             }
             catch (Exception exception)
             {
@@ -67,11 +73,19 @@ public sealed class OutboxDispatcher(
                 {
                     message.Status = "dead_letter";
                     message.NextAttemptUtc = null;
+                    if (letters.TryGetValue(message.LetterId, out var deadLetter))
+                    {
+                        deadLetter.Status = LetterStatuses.DeadLetter;
+                    }
                 }
                 else
                 {
                     message.Status = "failed";
                     message.NextAttemptUtc = nowUtc + DelayForAttempt(message.Attempts);
+                    if (letters.TryGetValue(message.LetterId, out var failedLetter))
+                    {
+                        failedLetter.Status = LetterStatuses.Failed;
+                    }
                 }
             }
         }
@@ -92,6 +106,7 @@ public sealed class OutboxDispatcher(
 
 public sealed class OutboxBackgroundService(
     IServiceScopeFactory scopeFactory,
+    IConfiguration configuration,
     ILogger<OutboxBackgroundService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -103,7 +118,7 @@ public sealed class OutboxBackgroundService(
                 using var scope = scopeFactory.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var sender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
-                var maxAttempts = 5;
+                var maxAttempts = configuration.GetValue<int?>("OUTBOX:MAX_ATTEMPTS") ?? 5;
                 var dispatcher = new OutboxDispatcher(db, sender, maxAttempts);
                 var count = await dispatcher.DispatchAsync(DateTime.UtcNow, 20, stoppingToken);
                 if (count > 0)

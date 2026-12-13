@@ -354,7 +354,7 @@ public sealed class FleetAndRulesTests(ApiFactory factory) : IClassFixture<ApiFa
 
         var publish = await client.PostAsync($"/api/v1/rules/{ruleId}/publish", null);
         Assert.Equal(HttpStatusCode.OK, publish.StatusCode);
-        var disable = await client.PostAsync($"/api/v1/rules/{ruleId}/disable", null);
+        var disable = await client.PostAsJsonAsync($"/api/v1/rules/{ruleId}/disable", new { reason = "superseded by policy" });
         Assert.Equal(HttpStatusCode.OK, disable.StatusCode);
     }
 

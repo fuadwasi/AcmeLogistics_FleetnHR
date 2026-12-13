@@ -248,3 +248,18 @@ BR-11. No BR or BRR identifier was renumbered or retired.
 | Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Mary
+
+
+## Version 1.2 - Gap remediation business requirements
+
+| ID | Business requirement | Owner | Source | Acceptance test |
+|---|---|---|---|---|
+| BR-16 | Letters must be produced by an automatic daily evaluation with catch-up, not only by a manual button, so a missed day does not lose a warning. | Operations director, HR | Brief item 04; SRS D-04 | `RuleEvaluation_WhenWorkerMissesDays_CatchesUpOnce` |
+| BR-17 | A warning letter must be possible for a driver outside a document expiry, and a warning must not double-send. | HR | Brief warning letters; SRS D-02 | `Warning_WhenRunTwice_DoesNotDuplicate` |
+| BR-18 | A rule change must preserve the history of what was sent; the earlier version stays readable. | HR, audit | SRS D-02 | `Rule_WhenNewVersionPublished_OldVersionRemainsReadable` |
+| BR-19 | HR must be able to edit, run, print and disable rules and letters from the console, and see expiring and failed output on the dashboard, without Swagger or a release. | HR, operations | SRS D-12 | `Ui_Rules_EditsDraftAndRevalidates`, `Ui_Dashboard_ShowsExpiringPendingAndDeadLetters` |
+| BR-20 | The tenant boundary must hold at the database, not only in application code. | Operations director | SRS FR-TEN-02 | `Tenancy_WhenSessionContextMissing_ReturnsNoRows` |
+
+## Revision history
+
+- **2026-12-14.** Version 1.2 adds BR-16 to BR-20 from the build-gap audit.

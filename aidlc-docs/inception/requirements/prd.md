@@ -308,3 +308,38 @@ was renumbered or retired.
 | Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: John
+
+
+## Version 1.2 - Gap remediation product requirements
+
+### F-14 HR automation
+
+| ID | Feature | Requirement | Acceptance |
+|---|---|---|---|
+| PR-HR-15 | Daily evaluation | Every published rule is evaluated once per Dhaka day, with one catch-up run after downtime | `RuleEvaluation_WhenWorkerMissesDays_CatchesUpOnce` |
+| PR-HR-16 | Warning letters | A recorded warning episode produces one letter per episode | `Warning_WhenRunTwice_DoesNotDuplicate` |
+| PR-HR-17 | Versioning | Publishing a change creates version n+1; earlier versions remain readable | `Rule_WhenNewVersionPublished_OldVersionRemainsReadable` |
+| PR-HR-18 | Print | Each letter has a print-friendly HTML view | `Letter_WhenPrintRequested_ReturnsHtml` |
+| PR-HR-19 | Delivery truth | Letter status mirrors the outbox result | `Outbox_WhenDeliveryFails_MarksLetterDeadLetter` |
+| PR-HR-20 | Recipients | The rule's recipient roles decide who is queued | `RuleRun_WhenMultipleRecipients_QueuesOneRowPerRole` |
+
+### F-15 Console completion
+
+| ID | Feature | Requirement | Acceptance |
+|---|---|---|---|
+| PR-HR-21 | Rule editor | Edit a draft, revalidate and save | `Ui_Rules_EditsDraftAndRevalidates` |
+| PR-HR-22 | Run action | Run a published rule and read counts | `Ui_Rules_RunsPublishedRule` |
+| PR-HR-23 | Templates | Create and approve English and Bangla templates | `Ui_Templates_CreatesAndApproves` |
+| PR-HR-24 | Dashboard | Lists for expiring documents, pending and dead letters | `Ui_Dashboard_ShowsExpiringPendingAndDeadLetters` |
+
+### F-16 Quality and tenancy
+
+| ID | Requirement | Acceptance |
+|---|---|---|
+| PR-Q-05 | Row-level security in SQL Server | `Tenancy_WhenSessionContextMissing_ReturnsNoRows` |
+| PR-Q-06 | Console coverage at least 65 percent | coverage report |
+| PR-Q-07 | Required named tests exist for assignment refusal, fire date and catch-up | test names in the suite |
+
+## Revision history
+
+- **2026-12-14.** Version 1.2 adds F-14 to F-16 from the build-gap audit.

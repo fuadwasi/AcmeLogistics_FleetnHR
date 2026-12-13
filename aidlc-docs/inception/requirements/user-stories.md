@@ -587,3 +587,176 @@ three, EP-03 two, EP-04 two, EP-05 two, EP-06 four, EP-07 six and EP-08 nine.
 | Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Sofia
+
+
+## Version 1.2 - Gap remediation stories
+
+## US-35 Daily evaluation with catch-up
+
+**As an** HR officer, **I want** published rules evaluated every day automatically,
+**so that** a warning is never lost because nobody opened the console.
+
+**Acceptance criteria**
+
+1. **Given** a published rule and a candidate on today's fire date, **When** the
+   evaluator runs, **Then** one letter and one outbox row are created.
+   (`RuleEvaluation_WhenWorkerRunsTwiceInADay_IssuesOneLetter`)
+2. **Given** the evaluator did not run for three days, **When** it starts,
+   **Then** it evaluates the missed range once and issues each due letter once.
+   (`RuleEvaluation_WhenWorkerMissesDays_CatchesUpOnce`)
+
+## US-36 Warning letters
+
+**As an** HR officer, **I want** to record a warning and have the warning rule
+issue a letter, **so that** non-expiry warnings are not handwritten.
+
+**Acceptance criteria**
+
+1. **Given** a driver and a reason, **When** I record a warning, **Then** a
+   warning episode exists and is audited. (`Warning_WhenCreated_IsAudited`)
+2. **Given** a published warning rule and an episode, **When** the rule runs,
+   **Then** one letter is issued in the driver's language.
+   (`Warning_WhenCreatedAndRuleRun_IssuesOneLetter`)
+3. **Given** the same episode, **When** the rule runs again, **Then** no second
+   letter is created. (`Warning_WhenRunTwice_DoesNotDuplicate`)
+
+## US-37 Rule version history
+
+**As an** auditor, **I want** every rule version readable, **so that** I can see
+what produced a letter.
+
+**Acceptance criteria**
+
+1. **Given** a published rule, **When** I request a new version, **Then** a draft
+   with version n+1 and the same lineage exists.
+   (`Rule_WhenNewVersionRequested_CreatesDraftNPlusOne`)
+2. **Given** version n+1 published, **Then** version n is superseded and still
+   readable. (`Rule_WhenNewVersionPublished_OldVersionRemainsReadable`)
+
+## US-38 Console rule editor
+
+**As an** HR officer, **I want** to edit a draft rule in the console, **so that**
+I can correct it before publishing.
+
+**Acceptance criteria**
+
+1. **Given** a draft, **When** I change offset, cool-down, template or recipients
+   and save, **Then** the draft is updated and revalidated.
+   (`Ui_Rules_EditsDraftAndRevalidates`)
+
+## US-39 Console rule run
+
+**As an** HR officer, **I want** to run a published rule from the console,
+**so that** I do not need Swagger.
+
+**Acceptance criteria**
+
+1. **Given** a published rule, **When** I press Run, **Then** the API is called
+   and issued, suppressed and skipped counts are shown.
+   (`Ui_Rules_RunsPublishedRule`)
+
+## US-40 Print-friendly letter
+
+**As an** HR officer, **I want** a print view of a letter, **so that** I can file
+or hand it over.
+
+**Acceptance criteria**
+
+1. **Given** a letter, **When** print is requested, **Then** an HTML document with
+   the rendered subject and body is returned. (`Letter_WhenPrintRequested_ReturnsHtml`)
+
+## US-41 Letter status follows delivery
+
+**As an** HR officer, **I want** the letter list to show sent, failed and
+dead-letter, **so that** I can act on a failed delivery.
+
+**Acceptance criteria**
+
+1. **Given** a delivery failure beyond the retry limit, **Then** the letter shows
+   dead_letter and the last error. (`Outbox_WhenDeliveryFails_MarksLetterDeadLetter`)
+2. **Given** a successful delivery, **Then** the letter shows sent.
+   (`Outbox_WhenDeliverySucceeds_MarksLetterSent`)
+
+## US-42 Multi-recipient delivery
+
+**As an** HR officer, **I want** the rule's recipients to receive the letter,
+**so that** the fleet manager and HR are informed.
+
+**Acceptance criteria**
+
+1. **Given** a rule with `driver,fleet_manager`, **When** it runs, **Then** two
+   outbox rows exist with resolved addresses.
+   (`RuleRun_WhenMultipleRecipients_QueuesOneRowPerRole`)
+
+## US-43 Disable with a reason
+
+**As an** auditor, **I want** the disable reason stored, **so that** I know why a
+rule stopped.
+
+**Acceptance criteria**
+
+1. **Given** a published rule, **When** disabled with a reason, **Then** the
+   reason is stored and audited. (`Rule_WhenDisabledWithReason_StoresReason`)
+
+## US-44 Dashboard lists
+
+**As an** operations director, **I want** lists of expiring documents, pending
+letters and dead letters, **so that** I can act before a trip is blocked.
+
+**Acceptance criteria**
+
+1. **Given** data, **When** the dashboard loads, **Then** the three lists are
+   shown. (`Ui_Dashboard_ShowsExpiringPendingAndDeadLetters`)
+
+## US-45 Template management
+
+**As an** HR officer, **I want** to create and approve English and Bangla
+templates, **so that** a rule can publish.
+
+**Acceptance criteria**
+
+1. **Given** a template code, **When** I create both languages and approve them,
+   **Then** publish is possible. (`Ui_Templates_CreatesAndApproves`)
+
+## US-46 Local mail sink and attempts
+
+**As a** developer, **I want** a local SMTP sink and configurable attempts,
+**so that** delivery, retry and dead-letter are demonstrable.
+
+**Acceptance criteria**
+
+1. **Given** the compose stack, **Then** a mail sink is running.
+2. **Given** `OUTBOX__MAX_ATTEMPTS`, **Then** the dispatcher uses it.
+   (`Outbox_WhenMaxAttemptsConfigured_UsesIt`)
+
+## US-47 Live run guard and template refusal
+
+**As an** HR officer, **I want** a live run bounded to today and a controlled
+refusal for a bad template, **so that** nothing is sent early or crashes.
+
+**Acceptance criteria**
+
+1. **Given** a future range, **When** run is called, **Then** it returns 422.
+   (`RuleRun_WhenFutureRange_Returns422`)
+2. **Given** an unknown placeholder, **When** run is called, **Then** it returns
+   409 `TEMPLATE_RENDER_FAILED` and writes no letter.
+   (`RuleRun_WhenTemplatePlaceholderUnknown_Returns409`)
+
+## US-48 Quality and tenancy hardening
+
+**As an** assessor, **I want** the required tests and the database boundary,
+**so that** the claims are provable.
+
+**Acceptance criteria**
+
+1. `Assignment_WhenPlannedStartAfterExpiry_IsRefused`
+2. `RuleEvaluation_WhenFireDateReached_SendsOneLetter`
+3. `RuleEvaluation_WhenJobMissesFireDate_SendsOnceOnNextRun`
+4. UI flows for assignment refusal and dry run.
+5. Console coverage at least 65 percent.
+6. A connection without session context sees no tenant rows.
+   (`Tenancy_WhenSessionContextMissing_ReturnsNoRows`)
+
+## Revision history
+
+- **2026-12-14.** Version 1.2 adds US-35 to US-48.

@@ -76,6 +76,21 @@ public sealed class Document : TenantEntity
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
+public sealed class WarningEpisode : TenantEntity
+{
+    public Guid DriverId { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public Guid? CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class RuleEvaluationRun : TenantEntity
+{
+    public Guid RuleId { get; set; }
+    public DateOnly LastEvaluatedDhaka { get; set; }
+    public DateTime LastRunUtc { get; set; } = DateTime.UtcNow;
+}
+
 public sealed class Trip : TenantEntity
 {
     public string Reference { get; set; } = string.Empty;
@@ -249,6 +264,7 @@ public static class RuleStatuses
     public const string Draft = "draft";
     public const string Published = "published";
     public const string Disabled = "disabled";
+    public const string Superseded = "superseded";
 }
 
 public static class TripStatuses

@@ -22,12 +22,18 @@ public static class RuleEndpoints
         api.MapPost("/rules/{id:guid}/validate", ValidateRule).RequireAuthorization("HrOfficer");
         api.MapPost("/rules/{id:guid}/publish", PublishRule).RequireAuthorization("HrOfficer");
         api.MapPost("/rules/{id:guid}/disable", DisableRule).RequireAuthorization("HrOfficer");
+        api.MapPost("/rules/{id:guid}/new-version", NewRuleVersion).RequireAuthorization("HrOfficer");
+        api.MapGet("/rules/{id:guid}/versions", RuleVersions).RequireAuthorization("HrOfficer");
         api.MapPost("/rules/{id:guid}/dry-run", DryRun).RequireAuthorization("HrOfficer");
         api.MapPost("/rules/{id:guid}/run", RunRule).RequireAuthorization("HrOfficer");
 
         api.MapGet("/letters", ListLetters).RequireAuthorization("HrOfficer");
         api.MapGet("/letters/{id:guid}", GetLetter).RequireAuthorization("HrOfficer");
         api.MapPost("/letters/{id:guid}/resend", ResendLetter).RequireAuthorization("HrOfficer");
+        api.MapGet("/letters/{id:guid}/print", PrintLetter).RequireAuthorization("HrOfficer");
+
+        api.MapGet("/warnings", ListWarnings).RequireAuthorization("HrOfficer");
+        api.MapPost("/warnings", CreateWarning).RequireAuthorization("HrOfficer");
         api.MapGet("/audit", ListAudit).RequireAuthorization("CompanyAdmin");
     }
 
@@ -207,10 +213,15 @@ public static class RuleEndpoints
         var errors = RuleValidator.Validate(rule, templates);
         if (errors.Count > 0) return ApiProblems.Validation(errors);
 
+        var lineageIds = await db.LetterRules
+            .Where(r => r.TenantId == rule.TenantId && r.RuleKey == rule.RuleKey)
+            .Select(r => r.Id)
+            .ToListAsync(ct);
+
         foreach (var language in new[] { "en", "bn" })
         {
             var conflict = await db.LetterRuleConflictKeys.AsNoTracking()
-                .Where(k => k.IsActive && k.RuleId != rule.Id &&
+                .Where(k => k.IsActive && k.RuleId != rule.Id && !lineageIds.Contains(k.RuleId) &&
                             k.EventType == rule.EventType &&
                             k.DocumentType == rule.DocumentType &&
                             k.TemplateCode == rule.TemplateCode &&
@@ -223,6 +234,24 @@ public static class RuleEndpoints
                 return ApiProblems.Conflict("RULE_CONFLICT", "A published rule already uses this conflict key.",
                     new { existingRule = existing?.Name, existingRuleId = conflict.RuleId, language });
             }
+        }
+
+        var superseded = await db.LetterRules
+            .Where(r => r.TenantId == rule.TenantId && r.RuleKey == rule.RuleKey &&
+                        r.Id != rule.Id && r.Status == RuleStatuses.Published)
+            .ToListAsync(ct);
+        foreach (var older in superseded)
+        {
+            older.Status = RuleStatuses.Superseded;
+        }
+
+        if (superseded.Count > 0)
+        {
+            var olderIds = superseded.Select(r => r.Id).ToList();
+            var olderKeys = await db.LetterRuleConflictKeys
+                .Where(k => olderIds.Contains(k.RuleId))
+                .ToListAsync(ct);
+            foreach (var olderKey in olderKeys) olderKey.IsActive = false;
         }
 
         foreach (var language in new[] { "en", "bn" })
@@ -248,7 +277,7 @@ public static class RuleEndpoints
     }
 
     private static async Task<IResult> DisableRule(
-        Guid id, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+        Guid id, HttpRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
     {
         var rule = await db.LetterRules.FirstOrDefaultAsync(r => r.Id == id, ct);
         if (rule is null) return ApiProblems.NotFound();
@@ -257,18 +286,31 @@ public static class RuleEndpoints
             return ApiProblems.Conflict("INVALID_TRANSITION", "Only a published rule can be disabled.");
         }
 
+        RuleDisableRequest? body = null;
+        if (request.HasJsonContentType())
+        {
+            body = await request.ReadFromJsonAsync<RuleDisableRequest>(ct);
+        }
+
+        var reason = body?.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return ApiProblems.Validation([new("reason", "A disable reason is required.")]);
+        }
+
         rule.Status = RuleStatuses.Disabled;
         rule.DisabledAtUtc = DateTime.UtcNow;
+        rule.DisableReason = reason;
         var keys = await db.LetterRuleConflictKeys.Where(k => k.RuleId == rule.Id).ToListAsync(ct);
         foreach (var key in keys) key.IsActive = false;
         await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "LetterRule", rule.Id, "disable", null,
-            new { rule.Status, rule.DisabledAtUtc }, ct);
+            new { rule.Status, rule.DisabledAtUtc, rule.DisableReason }, ct);
         return Results.Ok(RuleDto(rule));
     }
 
     private static async Task<IResult> DryRun(
-        Guid id, DryRunRequest request, AppDbContext db, CancellationToken ct)
+        Guid id, DryRunRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
     {
         var rule = await db.LetterRules.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
         if (rule is null) return ApiProblems.NotFound();
@@ -279,17 +321,36 @@ public static class RuleEndpoints
 
         if (rule.EventType == RuleEvents.Warning)
         {
+            var warnings = await RuleCandidates.WarningsAsync(
+                db, tenant.TenantId, rule, request.From, request.To, ct);
             return Results.Ok(new
             {
                 rule = rule.Name,
                 from = request.From,
                 to = request.To,
-                candidates = Array.Empty<object>(),
-                summary = new { wouldSend = 0, suppressed = 0, skipped = 0 }
+                candidates = warnings.Select(w => new
+                {
+                    w.DriverId,
+                    w.DriverName,
+                    w.DriverNameBn,
+                    w.EpisodeId,
+                    w.IncidentDate,
+                    w.Language,
+                    w.Reason,
+                    wouldSend = true,
+                    suppressed = false
+                }),
+                summary = new
+                {
+                    wouldSend = warnings.Count,
+                    suppressed = 0,
+                    skipped = 0
+                }
             });
         }
 
-        var candidates = await EvaluateCandidates(db, rule, request, ct);
+        var candidates = await RuleCandidates.ExpiryAsync(
+            db, tenant.TenantId, rule, request.From, request.To, request.DriverId, request.VehicleId, ct);
         return Results.Ok(new
         {
             rule = rule.Name,
@@ -323,6 +384,13 @@ public static class RuleEndpoints
     private static async Task<IResult> RunRule(
         Guid id, DryRunRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
     {
+        var today = DhakaClock.TodayDhaka;
+        if (request.To > today)
+        {
+            return ApiProblems.Validation(
+                [new("to", "A live run is limited to today. Use a dry run for a future range.")]);
+        }
+
         var rule = await db.LetterRules.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
         if (rule is null) return ApiProblems.NotFound();
         if (rule.Status != RuleStatuses.Published)
@@ -330,137 +398,172 @@ public static class RuleEndpoints
             return ApiProblems.Conflict("RULE_NOT_PUBLISHED", "Only a published rule can run.");
         }
 
-        if (rule.EventType == RuleEvents.Warning)
+        try
         {
-            return Results.Ok(new { issued = 0, suppressed = 0, skipped = 0 });
-        }
-
-        var candidates = await EvaluateCandidates(db, rule, request, ct);
-        var issued = 0;
-        var suppressed = 0;
-        foreach (var candidate in candidates)
-        {
-            if (candidate.Suppressed)
+            if (rule.EventType == RuleEvents.Warning)
             {
-                db.LetterSuppressions.Add(new LetterSuppression
-                {
-                    TenantId = tenant.TenantId,
-                    DriverId = candidate.DriverId,
-                    RuleId = rule.Id,
-                    RuleKey = rule.RuleKey,
-                    EventType = rule.EventType,
-                    SubjectReference = candidate.SubjectReference,
-                    Reason = candidate.Reason,
-                    LiftDate = candidate.LiftDate ?? DhakaClock.TodayDhaka.AddDays(rule.CoolDownDays),
-                    EvaluatedAtUtc = DateTime.UtcNow
-                });
-                suppressed++;
-                continue;
+                var warnings = await RuleCandidates.WarningsAsync(
+                    db, tenant.TenantId, rule, request.From, today, ct);
+                var issuedWarnings = await LetterIssuance.IssueWarningsAsync(
+                    db, tenant.TenantId, tenant.UserId, rule, warnings, DateTime.UtcNow, ct);
+                await ApiHelpers.AuditAsync(db, tenant, "LetterRule", rule.Id, "run", null,
+                    new { issued = issuedWarnings }, ct);
+                return Results.Ok(new { issued = issuedWarnings, suppressed = 0, skipped = 0 });
             }
 
-            if (!candidate.WouldSend) continue;
-
-            var template = await db.LetterTemplates
-                .Where(t => t.Code == rule.TemplateCode && t.Language == candidate.Language && t.IsApproved)
-                .OrderByDescending(t => t.Version)
-                .FirstOrDefaultAsync(ct);
-            if (template is null) continue;
-
-            var driver = await db.Drivers.FirstAsync(d => d.Id == candidate.DriverId, ct);
-            var company = await db.Tenants.AsNoTracking().FirstAsync(t => t.Id == tenant.TenantId, ct);
-            var values = new Dictionary<string, string>
+            var candidates = await RuleCandidates.ExpiryAsync(
+                db, tenant.TenantId, rule, request.From, today, request.DriverId, request.VehicleId, ct);
+            var (issued, suppressed) = await LetterIssuance.IssueExpiryAsync(
+                db, tenant.TenantId, tenant.UserId, rule, candidates, DateTime.UtcNow, ct);
+            await ApiHelpers.AuditAsync(db, tenant, "LetterRule", rule.Id, "run", null,
+                new { issued, suppressed }, ct);
+            return Results.Ok(new
             {
-                ["DriverName"] = driver.NameEn,
-                ["DriverNameBn"] = driver.NameBn,
-                ["DocumentType"] = candidate.DocumentType,
-                ["DocumentNumber"] = candidate.DocumentNumber,
-                ["ExpiryDate"] = candidate.ExpiryDate.ToString("yyyy-MM-dd"),
-                ["VehicleRegistration"] = candidate.VehicleRegistration,
-                ["CompanyName"] = company.Name
-            };
-            var rendered = TemplateRenderer.Render(
-                template.SubjectTemplate, template.BodyTemplate, values, rule.EventType);
-            var letter = new Letter
-            {
-                TenantId = tenant.TenantId,
-                DriverId = candidate.DriverId,
-                RuleId = rule.Id,
-                RuleKey = rule.RuleKey,
-                EventType = rule.EventType,
-                SubjectReference = candidate.SubjectReference,
-                Language = candidate.Language,
-                Subject = rendered.Subject,
-                Body = rendered.Body,
-                Status = LetterStatuses.Queued,
-                CreatedByUserId = tenant.UserId
-            };
-            db.Letters.Add(letter);
-            db.OutboxMessages.Add(new OutboxMessage
-            {
-                TenantId = tenant.TenantId,
-                LetterId = letter.Id,
-                RecipientRole = "driver",
-                RecipientEmail = driver.Email,
-                Subject = rendered.Subject,
-                Body = rendered.Body,
-                Status = "pending",
-                NextAttemptUtc = DateTime.UtcNow
+                issued,
+                suppressed,
+                skipped = candidates.Count - issued - suppressed
             });
-            issued++;
         }
-
-        await db.SaveChangesAsync(ct);
-        await ApiHelpers.AuditAsync(db, tenant, "LetterRule", rule.Id, "run", null,
-            new { issued, suppressed }, ct);
-        return Results.Ok(new { issued, suppressed, skipped = candidates.Count - issued - suppressed });
+        catch (TemplateRenderException exception)
+        {
+            return ApiProblems.Problem(
+                "TEMPLATE_RENDER_FAILED",
+                StatusCodes.Status409Conflict,
+                exception.Message);
+        }
     }
 
-    private static async Task<List<LetterCandidate>> EvaluateCandidates(
-        AppDbContext db, LetterRule rule, DryRunRequest request, CancellationToken ct)
+    private static async Task<IResult> NewRuleVersion(
+        Guid id, AppDbContext db, ITenantContext tenant, CancellationToken ct)
     {
-        var drivers = await db.Drivers.AsNoTracking().Where(d => d.IsActive).ToListAsync(ct);
-        var documents = await db.Documents.AsNoTracking()
-            .Where(d => d.IsActive && d.DocumentType == rule.DocumentType)
-            .Where(d => request.VehicleId == null || d.VehicleId == request.VehicleId)
-            .ToListAsync(ct);
-        var letters = await db.Letters.AsNoTracking().ToListAsync(ct);
-        var suppressions = await db.LetterSuppressions.AsNoTracking().ToListAsync(ct);
-        var vehicles = await db.Vehicles.AsNoTracking().ToListAsync(ct);
-        var assignments = await db.Assignments.AsNoTracking()
-            .Where(a => a.Status == "active")
-            .ToListAsync(ct);
-        var company = await db.Tenants.AsNoTracking().FirstAsync(t => t.Id == rule.TenantId, ct);
+        var rule = await db.LetterRules.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+        if (rule is null) return ApiProblems.NotFound();
 
-        var candidates = new List<LetterCandidate>();
-        foreach (var document in documents)
+        var next = await db.LetterRules
+            .Where(r => r.RuleKey == rule.RuleKey)
+            .MaxAsync(r => (int?)r.Version, ct) ?? rule.Version;
+
+        var draft = new LetterRule
         {
-            Driver? driver = null;
-            if (document.DriverId is not null)
-            {
-                driver = drivers.FirstOrDefault(d => d.Id == document.DriverId);
-            }
-            else if (document.VehicleId is not null)
-            {
-                var assignment = assignments.FirstOrDefault(a => a.VehicleId == document.VehicleId);
-                driver = assignment is null ? null : drivers.FirstOrDefault(d => d.Id == assignment.DriverId);
-            }
+            TenantId = tenant.TenantId,
+            RuleKey = rule.RuleKey,
+            Version = next + 1,
+            Name = rule.Name,
+            EventType = rule.EventType,
+            DocumentType = rule.DocumentType,
+            Direction = rule.Direction,
+            OffsetDays = rule.OffsetDays,
+            CoolDownDays = rule.CoolDownDays,
+            TemplateCode = rule.TemplateCode,
+            LanguagePolicy = rule.LanguagePolicy,
+            RecipientRoles = rule.RecipientRoles,
+            Status = RuleStatuses.Draft,
+            CreatedByUserId = tenant.UserId
+        };
 
-            if (driver is null) continue;
-            if (request.DriverId is not null && driver.Id != request.DriverId) continue;
+        db.LetterRules.Add(draft);
+        await db.SaveChangesAsync(ct);
+        await ApiHelpers.AuditAsync(db, tenant, "LetterRule", draft.Id, "new-version", null,
+            new { draft.RuleKey, draft.Version }, ct);
+        return Results.Created($"/api/v1/rules/{draft.Id}", RuleDto(draft));
+    }
 
-            var vehicle = vehicles.FirstOrDefault(v => v.Id == document.VehicleId);
-            var candidate = LetterEvaluator.Evaluate(
-                rule, driver, document, letters, suppressions,
-                vehicle?.Registration ?? string.Empty, company.Name, request.To);
-            if (candidate.FireDate < request.From || candidate.FireDate > request.To) continue;
-            candidates.Add(candidate with
-            {
-                VehicleId = document.VehicleId,
-                VehicleRegistration = vehicle?.Registration ?? string.Empty
-            });
+    private static async Task<IResult> RuleVersions(Guid id, AppDbContext db, CancellationToken ct)
+    {
+        var rule = await db.LetterRules.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+        if (rule is null) return ApiProblems.NotFound();
+
+        var versions = await db.LetterRules.AsNoTracking()
+            .Where(r => r.RuleKey == rule.RuleKey)
+            .OrderByDescending(r => r.Version)
+            .ToListAsync(ct);
+        return Results.Ok(versions.Select(RuleDto));
+    }
+
+    private static async Task<IResult> ListWarnings(
+        AppDbContext db, int? page, int? pageSize, CancellationToken ct)
+    {
+        var (p, s) = ApiHelpers.Page(page, pageSize);
+        var query = db.WarningEpisodes.AsNoTracking();
+        var total = await query.CountAsync(ct);
+        var episodes = await query.OrderByDescending(w => w.CreatedAtUtc)
+            .Skip((p - 1) * s).Take(s).ToListAsync(ct);
+        var drivers = await db.Drivers.AsNoTracking()
+            .Where(d => episodes.Select(e => e.DriverId).Contains(d.Id))
+            .ToDictionaryAsync(d => d.Id, ct);
+
+        var items = episodes.Select(e => new
+        {
+            e.Id,
+            e.DriverId,
+            driverName = drivers.GetValueOrDefault(e.DriverId)?.NameEn,
+            driverCode = drivers.GetValueOrDefault(e.DriverId)?.Code,
+            e.Reason,
+            e.CreatedAtUtc
+        });
+        return ApiHelpers.Page(items.ToList(), p, s, total);
+    }
+
+    private static async Task<IResult> CreateWarning(
+        WarningRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return ApiProblems.Validation([new("reason", "A reason is required.")]);
         }
 
-        return candidates;
+        var driver = await db.Drivers.FirstOrDefaultAsync(d => d.Id == request.DriverId, ct);
+        if (driver is null) return ApiProblems.NotFound();
+
+        var episode = new WarningEpisode
+        {
+            TenantId = tenant.TenantId,
+            DriverId = driver.Id,
+            Reason = request.Reason.Trim(),
+            CreatedByUserId = tenant.UserId
+        };
+        db.WarningEpisodes.Add(episode);
+        await db.SaveChangesAsync(ct);
+        await ApiHelpers.AuditAsync(db, tenant, "WarningEpisode", episode.Id, "create", null,
+            new { episode.DriverId, episode.Reason }, ct);
+        return Results.Created($"/api/v1/warnings/{episode.Id}", new
+        {
+            episode.Id,
+            episode.DriverId,
+            episode.Reason,
+            episode.CreatedAtUtc
+        });
+    }
+
+    private static async Task<IResult> PrintLetter(Guid id, AppDbContext db, CancellationToken ct)
+    {
+        var letter = await db.Letters.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id, ct);
+        if (letter is null) return ApiProblems.NotFound();
+
+        var subject = System.Net.WebUtility.HtmlEncode(letter.Subject);
+        var body = System.Net.WebUtility.HtmlEncode(letter.Body);
+        var html = """
+            <!doctype html>
+            <html>
+            <head>
+              <meta charset="utf-8" />
+              <title>__SUBJECT__</title>
+              <style>
+                body { font-family: 'Segoe UI', sans-serif; margin: 40px; line-height: 1.6; }
+                h1 { font-size: 20px; }
+                pre { white-space: pre-wrap; font-family: inherit; }
+                @media print { body { margin: 0; } }
+              </style>
+            </head>
+            <body>
+              <h1>__SUBJECT__</h1>
+              <pre>__BODY__</pre>
+            </body>
+            </html>
+            """
+            .Replace("__SUBJECT__", subject)
+            .Replace("__BODY__", body);
+        return Results.Content(html, "text/html", System.Text.Encoding.UTF8);
     }
 
     private static async Task<IResult> ListLetters(

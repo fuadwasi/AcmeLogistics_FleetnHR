@@ -17,6 +17,8 @@ public sealed class AppDbContext(
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Trip> Trips => Set<Trip>();
+    public DbSet<WarningEpisode> WarningEpisodes => Set<WarningEpisode>();
+    public DbSet<RuleEvaluationRun> RuleEvaluationRuns => Set<RuleEvaluationRun>();
     public DbSet<Assignment> Assignments => Set<Assignment>();
     public DbSet<LetterTemplate> LetterTemplates => Set<LetterTemplate>();
     public DbSet<LetterRule> LetterRules => Set<LetterRule>();
@@ -107,6 +109,19 @@ public sealed class AppDbContext(
             entity.HasIndex(x => new { x.TenantId, x.Reference }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.Status, x.PlannedStartUtc });
             entity.Property(x => x.RowVersion).IsRowVersion();
+        });
+
+        modelBuilder.Entity<WarningEpisode>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.DriverId, x.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<RuleEvaluationRun>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.TenantId, x.RuleId }).IsUnique();
         });
 
         modelBuilder.Entity<Assignment>(entity =>

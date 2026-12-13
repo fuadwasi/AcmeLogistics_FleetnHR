@@ -371,3 +371,15 @@
 **Context**: "Trip routes are implemented, migrated and visible to staff; the SQL outage was environmental and recovered with all databases intact."
 
 ---
+
+## CONSTRUCTION - Gap remediation: HR automation and traceability
+
+**Timestamp**: 2026-12-14T04:00:00Z
+
+**User Input**: "check the doc @project-3-missing-features.md those feature supposse to be on our system. can you please check and find the reason why those features were missing? i was there any issue with the bmad doc generation? find out the reason. those feature should be on SRS brd prd epic stories acceptance doc also. please find and preapare a plan to add these feature req in those doc and prepare a plan to complete the development and complete the development, run unit test, deploy, test on the ui and repeat this unitll there is any issue left."
+
+**AI Response**: "Audited the missing-features document against HEAD and against the BMAD output. Root cause: the requirements were already present in the SRS, BRD, PRD, stories and QA (D-02, D-04, D-09, D-12, FR-TEN-02, named tests), but no traceability gate linked each requirement to a unit, a story and a test; the construction followed the demo path, and passing suites were treated as completion. The audit was also taken at an older commit and lists items fixed later. Added Version 1.2 requirement sections to requirements, BRD, PRD, SRS, epics, user stories and QA (FR-HR-15 to FR-HR-28, FR-Q-01 to FR-Q-08, US-35 to US-48, QA-165 to QA-190) plus a traceability matrix and a remediation plan. Implemented the HR wave: daily evaluator with catch-up, warning episodes and warning rule, rule versioning and history, recipient-driven outbox, letter status sync, disable reason, today-only live run, template render refusal, print HTML, dashboard summary, console rule editing/run/history/disable, a Templates page, Mailpit and configurable attempts. Added 11 API tests and 4 Playwright flows. Verified 84 API, 23 Playwright and 11 live checks; deployed."
+
+**Context**: "The document-generation pipeline was sound; the missing piece was requirement-to-test traceability, now recorded and gated. RLS, console coverage, transactional audit and idempotent refusal replay remain open and tracked."
+
+---

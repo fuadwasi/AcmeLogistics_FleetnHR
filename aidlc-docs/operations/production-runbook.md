@@ -155,7 +155,7 @@ docker compose -f docker-compose.prod.yml cp \
 **Upgrade:** `git pull`, then `./scripts/deploy.sh`. The API migrates on startup,
 so no manual database step is needed.
 
-**Rollback:** `git checkout <previous-tag>` then `./scripts/deploy.sh`. A schema
+**Rollback:** check out the previous release tag, then run `./scripts/deploy.sh`. A schema
 change that cannot roll back requires restoring the backup into a fresh volume.
 
 ## 8. Known limitations

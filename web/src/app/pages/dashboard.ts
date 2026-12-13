@@ -11,6 +11,31 @@ interface Stat {
   path: string;
 }
 
+interface SummaryList {
+  expiringDocuments: {
+    id: string;
+    documentType: string;
+    number: string;
+    owner: string | null;
+    expiryDate: string;
+    status: string;
+  }[];
+  pendingLetters: {
+    id: string;
+    subject: string;
+    language: string;
+    status: string;
+    issuedAtUtc: string;
+  }[];
+  deadLetters: {
+    id: string;
+    subject: string;
+    language: string;
+    status: string;
+    issuedAtUtc: string;
+  }[];
+}
+
 @Component({
   selector: 'app-dashboard',
   imports: [RouterLink],
@@ -43,6 +68,69 @@ interface Stat {
         }
       </section>
 
+      @if (summary(); as lists) {
+        <section class="grid" style="margin-bottom:16px">
+          <div class="card">
+            <h2 style="font-size:15px;margin-bottom:8px">Expiring documents</h2>
+            @if (lists.expiringDocuments.length === 0) {
+              <p class="muted">None.</p>
+            } @else {
+              <table>
+                <tbody>
+                  @for (document of lists.expiringDocuments; track document.id) {
+                    <tr>
+                      <td>{{ document.documentType }} ? {{ document.owner ?? '?' }}</td>
+                      <td>{{ document.expiryDate }}</td>
+                      <td>
+                        <span class="badge bad">{{ document.status }}</span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </div>
+          <div class="card">
+            <h2 style="font-size:15px;margin-bottom:8px">Pending letters</h2>
+            @if (lists.pendingLetters.length === 0) {
+              <p class="muted">None.</p>
+            } @else {
+              <table>
+                <tbody>
+                  @for (letter of lists.pendingLetters; track letter.id) {
+                    <tr>
+                      <td>{{ letter.subject }}</td>
+                      <td>
+                        <span class="badge warn">{{ letter.status }}</span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </div>
+          <div class="card">
+            <h2 style="font-size:15px;margin-bottom:8px">Dead letters</h2>
+            @if (lists.deadLetters.length === 0) {
+              <p class="muted">None.</p>
+            } @else {
+              <table>
+                <tbody>
+                  @for (letter of lists.deadLetters; track letter.id) {
+                    <tr>
+                      <td>{{ letter.subject }}</td>
+                      <td>
+                        <span class="badge bad">{{ letter.status }}</span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </div>
+        </section>
+      }
+
       <section class="card">
         <h2 style="font-size:15px;margin-bottom:10px">Your areas</h2>
         <div class="inline">
@@ -59,6 +147,7 @@ export class DashboardPage {
   private readonly api = inject(ApiService);
 
   protected readonly stats = signal<Stat[]>([]);
+  protected readonly summary = signal<SummaryList | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly roleLabel = (this.auth.role() ?? 'unknown').replace('_', ' ');
@@ -108,6 +197,7 @@ export class DashboardPage {
 
     try {
       this.stats.set(await Promise.all(requests));
+      this.summary.set(await this.api.get<SummaryList>('/api/v1/dashboard/summary'));
     } catch (error) {
       this.error.set(describeError(error));
     } finally {

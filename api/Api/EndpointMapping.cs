@@ -8,6 +8,7 @@ public static class EndpointMapping
         FleetEndpoints.Map(app);
         MobileEndpoints.Map(app);
         RuleEndpoints.Map(app);
+        DashboardEndpoints.Map(app);
         return app;
     }
 }

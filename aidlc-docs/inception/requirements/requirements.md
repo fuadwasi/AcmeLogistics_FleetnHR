@@ -456,3 +456,40 @@ requirement identifier was renumbered or retired.
 | Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 | `aidlc-docs/inception/requirements/srs.md` |
 
 BMAD agent: Mary
+
+
+## 22. Version 1.2 - Gap remediation requirements
+
+These requirements close the gap between the SRS decisions and the shipped build.
+Each one is traced to a story and a named test in
+`aidlc-docs/inception/plans/requirements-traceability.md`.
+
+| ID | Requirement | Named test |
+|---|---|---|
+| FR-HR-15 | A background evaluator runs every published rule once per Dhaka day and performs one catch-up run over the missed days after downtime. Runs are idempotent. | `RuleEvaluation_WhenWorkerRunsTwiceInADay_IssuesOneLetter`, `RuleEvaluation_WhenWorkerMissesDays_CatchesUpOnce` |
+| FR-HR-16 | A warning episode is recorded for a driver with a reason; a published warning rule issues one letter per episode in the driver's language. | `Warning_WhenCreatedAndRuleRun_IssuesOneLetter`, `Warning_WhenRunTwice_DoesNotDuplicate` |
+| FR-HR-17 | A published rule is immutable; a change creates version n+1 with the same rule lineage, and every earlier version stays readable. | `Rule_WhenPublished_IsImmutableAndNewVersionIncrements`, `Rule_WhenNewVersionPublished_OldVersionRemainsReadable` |
+| FR-HR-18 | The console edits a draft rule, revalidates it and saves it without a release. | `Ui_Rules_EditsDraftAndRevalidates` |
+| FR-HR-19 | The console runs a published rule and shows issued, suppressed and skipped counts. | `Ui_Rules_RunsPublishedRule` |
+| FR-HR-20 | A letter has a print-friendly HTML view containing the rendered subject and body. | `Letter_WhenPrintRequested_ReturnsHtml` |
+| FR-HR-21 | Letter status follows delivery: queued, sent, failed, dead-letter, and the list and detail expose it. | `Outbox_WhenDeliveryFails_MarksLetterDeadLetter`, `Outbox_WhenDeliverySucceeds_MarksLetterSent` |
+| FR-HR-22 | Delivery recipients come from the rule's recipient roles; each role receives one outbox row. | `RuleRun_WhenMultipleRecipients_QueuesOneRowPerRole` |
+| FR-HR-23 | Disabling a rule requires a reason, stores it and audits it. | `Rule_WhenDisabledWithReason_StoresReason` |
+| FR-HR-24 | A live rule run is bounded to today; a future range is refused. | `RuleRun_WhenFutureRange_Returns422` |
+| FR-HR-25 | The console manages templates: list, create a new language version and approve. | `Ui_Templates_CreatesAndApproves` |
+| FR-HR-26 | The dashboard lists expiring documents, pending letters and dead letters, not only totals. | `Ui_Dashboard_ShowsExpiringPendingAndDeadLetters` |
+| FR-HR-27 | A local SMTP sink lets the one-command start demonstrate delivery, retry and dead-letter. | `compose config` and the live check |
+| FR-HR-28 | Outbox maximum attempts come from configuration. | `Outbox_WhenMaxAttemptsConfigured_UsesIt` |
+| FR-Q-01 | An assignment whose planned start is after the document expiry is refused with 409 and writes no assignment. | `Assignment_WhenPlannedStartAfterExpiry_IsRefused` |
+| FR-Q-02 | A template render failure is a controlled 409, never a 500, and writes no letter. | `RuleRun_WhenTemplatePlaceholderUnknown_Returns409` |
+| FR-Q-03 | The audit row is written in the same transaction as the business change. | `Audit_WhenBusinessChangeFails_IsNotWritten` |
+| FR-Q-04 | An idempotent refusal replays the stored problem body exactly. | `TripStart_WhenRefusedAndRetried_ReturnsSameProblemBody` |
+| FR-Q-05 | SQL Server row-level security enforces the tenant boundary in addition to the EF filter. | `Tenancy_WhenSessionContextMissing_ReturnsNoRows` |
+| FR-Q-06 | Console line coverage is at least 65 percent. | `npm test -- --coverage` |
+| FR-Q-07 | No angle-bracket placeholder remains in `aidlc-docs/`. | `docs audit` |
+| FR-Q-08 | Seed passwords are configuration, not source literals. | `Seed_WhenConfigurationMissing_UsesNoStaticPassword` |
+
+## 23. Revision history
+
+- **2026-12-14.** Version 1.2 adds the gap-remediation requirements FR-HR-15 to
+  FR-HR-28 and FR-Q-01 to FR-Q-08 after auditing the build against the SRS.

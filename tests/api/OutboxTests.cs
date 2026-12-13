@@ -38,6 +38,9 @@ public sealed class OutboxTests
         Assert.Equal("dead_letter", message.Status);
         Assert.Null(message.NextAttemptUtc);
         Assert.Contains("SMTP timeout", message.LastError);
+
+        await db.Entry(letter).ReloadAsync();
+        Assert.Equal("dead_letter", letter.Status);
     }
 
     [Fact]
@@ -46,7 +49,7 @@ public sealed class OutboxTests
         using var factory = new ApiFactory();
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var (_, message) = await AddMessage(db);
+        var (letter, message) = await AddMessage(db);
         var dispatcher = new OutboxDispatcher(db, new SucceedingSender(), 5);
         var now = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Utc);
 
@@ -56,6 +59,9 @@ public sealed class OutboxTests
         Assert.Equal("sent", message.Status);
         Assert.Equal(now, message.SentAtUtc);
         Assert.Equal(0, message.Attempts);
+
+        await db.Entry(letter).ReloadAsync();
+        Assert.Equal("sent", letter.Status);
     }
 
     [Fact]

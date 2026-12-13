@@ -18,6 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/trips', label: 'Trips', roles: STAFF },
   { path: '/dispatch', label: 'Dispatch', roles: ['platform_admin', 'fleet_manager'] },
   { path: '/rules', label: 'Rules', roles: ['platform_admin', 'hr_officer'] },
+  { path: '/templates', label: 'Templates', roles: ['platform_admin', 'hr_officer'] },
   { path: '/dry-run', label: 'Dry run', roles: ['platform_admin', 'hr_officer'] },
   { path: '/letters', label: 'Letters', roles: ['platform_admin', 'hr_officer'] },
   { path: '/audit', label: 'Audit', roles: ['platform_admin', 'company_admin'] },

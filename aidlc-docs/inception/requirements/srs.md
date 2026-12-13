@@ -897,3 +897,67 @@ renumbered or retired.
 | Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: John
+
+
+## 24. Version 1.2 - Gap remediation specification
+
+FR-HR-15 to FR-HR-28 and FR-Q-01 to FR-Q-08 in `requirements.md` are normative.
+The decisions D-02, D-04, D-09 and D-12 are unchanged; this version states the
+behaviour that was previously only implied by them.
+
+### 24.1 Daily evaluation
+
+- The evaluator runs at 00:05 Dhaka and every 15 minutes while the process is up.
+- For each published rule and company it evaluates the range from the stored last
+  evaluated Dhaka date (or today when none) to today, inclusive.
+- It stores the last evaluated date per rule and company; a restart creates one
+  catch-up run, not one per missed day.
+- Issuance uses the same service as a manual run, so the unique letter key and the
+  cool-down still apply. Running twice in a day issues nothing the second time.
+
+### 24.2 Warning episodes
+
+- `POST /api/v1/warnings` records a driver, a reason and the actor.
+- The subject reference is the warning episode id.
+- A published warning rule evaluates episodes inside the range and issues one
+  letter per episode in the driver's language; a second run does not duplicate.
+
+### 24.3 Rule versions
+
+- `POST /api/v1/rules/{id}/new-version` clones a published or draft rule into a
+  draft with the same rule lineage and version n+1.
+- Publishing version n+1 marks earlier published versions `superseded` and
+  releases their conflict keys so the new version can publish.
+- `GET /api/v1/rules/{id}/versions` returns every version of the lineage, newest
+  first; every earlier version stays readable by id.
+
+### 24.4 Delivery
+
+- `RecipientRoles` is a comma list of driver, fleet_manager and hr_officer.
+- One outbox row is created per recipient role with the resolved address.
+- The dispatcher updates the letter to sent, failed or dead_letter with the
+  attempt count and last error.
+
+### 24.5 Console and output
+
+- Rules: edit draft, validate, publish, new version, history, run, disable with a
+  reason.
+- Templates: list, create the next language version, approve.
+- Letters: list with status, detail, print HTML, resend.
+- Dashboard: expiring documents, pending letters and dead letters.
+- Warnings: record an episode and see letters produced by the warning rule.
+
+### 24.6 Quality and tenancy
+
+- Live runs accept no future date; a future range returns 422.
+- A template render failure returns 409 `TEMPLATE_RENDER_FAILED` and writes no letter.
+- Audit rows join the business transaction.
+- Idempotent refusals replay the stored problem body.
+- A SQL Server security policy filters every tenant table by
+  `SESSION_CONTEXT('TenantId')`; the API sets it on each connection. A connection
+  without the context sees no tenant rows.
+
+## 25. Revision history
+
+- **2026-12-14.** Version 1.2 states the daily evaluation, warning, versioning,
+  delivery, console and tenancy behaviour required by the gap audit.

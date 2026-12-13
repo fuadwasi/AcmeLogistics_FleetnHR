@@ -278,3 +278,39 @@ A release candidate passes when:
 | Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Sofia
+
+
+## Version 1.2 - Gap remediation checkpoints
+
+| ID | Check | Requirement | Test | Layer |
+|---|---|---|---|---|
+| QA-165 | Evaluator runs twice in a day and issues one letter | FR-HR-15 | `RuleEvaluation_WhenWorkerRunsTwiceInADay_IssuesOneLetter` | API |
+| QA-166 | Evaluator catches up over missed days once | FR-HR-15 | `RuleEvaluation_WhenWorkerMissesDays_CatchesUpOnce` | API |
+| QA-167 | Warning episode is recorded and audited | FR-HR-16 | `Warning_WhenCreated_IsAudited` | API |
+| QA-168 | Warning rule issues one letter per episode | FR-HR-16 | `Warning_WhenCreatedAndRuleRun_IssuesOneLetter` | API |
+| QA-169 | Second warning run does not duplicate | FR-HR-16 | `Warning_WhenRunTwice_DoesNotDuplicate` | API |
+| QA-170 | New version creates a draft n+1 | FR-HR-17 | `Rule_WhenNewVersionRequested_CreatesDraftNPlusOne` | API |
+| QA-171 | Earlier version remains readable after publish | FR-HR-17 | `Rule_WhenNewVersionPublished_OldVersionRemainsReadable` | API |
+| QA-172 | Console edits and revalidates a draft | FR-HR-18 | `Ui_Rules_EditsDraftAndRevalidates` | UI |
+| QA-173 | Console runs a published rule | FR-HR-19 | `Ui_Rules_RunsPublishedRule` | UI |
+| QA-174 | Print HTML contains subject and body | FR-HR-20 | `Letter_WhenPrintRequested_ReturnsHtml` | API |
+| QA-175 | Letter shows sent after delivery | FR-HR-21 | `Outbox_WhenDeliverySucceeds_MarksLetterSent` | API |
+| QA-176 | Letter shows dead_letter with error | FR-HR-21 | `Outbox_WhenDeliveryFails_MarksLetterDeadLetter` | API |
+| QA-177 | One outbox row per recipient role | FR-HR-22 | `RuleRun_WhenMultipleRecipients_QueuesOneRowPerRole` | API |
+| QA-178 | Disable reason stored and audited | FR-HR-23 | `Rule_WhenDisabledWithReason_StoresReason` | API |
+| QA-179 | Future live range refused | FR-HR-24 | `RuleRun_WhenFutureRange_Returns422` | API |
+| QA-180 | Console creates and approves templates | FR-HR-25 | `Ui_Templates_CreatesAndApproves` | UI |
+| QA-181 | Dashboard lists expiring, pending and dead | FR-HR-26 | `Ui_Dashboard_ShowsExpiringPendingAndDeadLetters` | UI |
+| QA-182 | Compose includes a mail sink | FR-HR-27 | `compose config` | Ops |
+| QA-183 | Configured outbox attempts are used | FR-HR-28 | `Outbox_WhenMaxAttemptsConfigured_UsesIt` | API |
+| QA-184 | Assignment after expiry refused, no row | FR-Q-01 | `Assignment_WhenPlannedStartAfterExpiry_IsRefused` | API |
+| QA-185 | Unknown placeholder refuses with 409 | FR-Q-02 | `RuleRun_WhenTemplatePlaceholderUnknown_Returns409` | API |
+| QA-186 | Audit joins the business transaction | FR-Q-03 | `Audit_WhenBusinessChangeFails_IsNotWritten` | API |
+| QA-187 | Refusal replay returns the same body | FR-Q-04 | `TripStart_WhenRefusedAndRetried_ReturnsSameProblemBody` | API |
+| QA-188 | RLS blocks a connection without context | FR-Q-05 | `Tenancy_WhenSessionContextMissing_ReturnsNoRows` | API |
+| QA-189 | Console coverage at least 65 percent | FR-Q-06 | coverage report | Build |
+| QA-190 | No angle-bracket placeholder in aidlc-docs | FR-Q-07 | docs audit | Build |
+
+## Revision history
+
+- **2026-12-14.** Version 1.2 adds QA-165 to QA-190.

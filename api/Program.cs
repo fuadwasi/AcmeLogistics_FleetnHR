@@ -24,6 +24,7 @@ builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 if (!builder.Environment.IsEnvironment("Testing"))
 {
     builder.Services.AddHostedService<OutboxBackgroundService>();
+    builder.Services.AddHostedService<RuleEvaluationWorker>();
 }
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();

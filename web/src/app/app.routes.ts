@@ -12,6 +12,7 @@ import { LettersPage } from './pages/letters';
 import { NoAccessPage } from './pages/no-access';
 import { RulesPage } from './pages/rules';
 import { SignInPage } from './pages/sign-in';
+import { TemplatesPage } from './pages/templates';
 import { TenantsPage } from './pages/tenants';
 import { TripsPage } from './pages/trips';
 import { UsersPage } from './pages/users';
@@ -65,6 +66,11 @@ export const routes: Routes = [
   {
     path: 'rules',
     component: RulesPage,
+    canActivate: [authGuard, roleGuard(['platform_admin', 'hr_officer'])],
+  },
+  {
+    path: 'templates',
+    component: TemplatesPage,
     canActivate: [authGuard, roleGuard(['platform_admin', 'hr_officer'])],
   },
   {

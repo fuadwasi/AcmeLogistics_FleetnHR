@@ -43,5 +43,7 @@ public sealed record RuleRequest(
 public sealed record DryRunRequest(DateOnly From, DateOnly To, Guid? DriverId, Guid? VehicleId);
 public sealed record TenantRequest(string Code, string Name, string? DefaultLanguage);
 public sealed record LetterResendRequest(string? Reason);
+public sealed record RuleDisableRequest(string? Reason);
+public sealed record WarningRequest(Guid DriverId, string Reason);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);

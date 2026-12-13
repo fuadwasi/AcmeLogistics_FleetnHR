@@ -376,3 +376,36 @@ was retired.
 | Decision correction | Fuad Hasan, requested on his behalf | 2026-12-13 |
 
 BMAD agent: Sofia
+
+
+## Version 1.2 - Gap remediation epics
+
+### EP-09 HR automation
+
+**Goal.** Letters appear without a human pressing a button, warnings are possible
+outside document expiry, and a rule change keeps its history.
+
+- A daily evaluator runs each published rule once per Dhaka day with one catch-up
+  run after downtime. (FR-HR-15, US-35)
+- A warning episode can be recorded and a warning rule issues one letter per
+  episode. (FR-HR-16, US-36)
+- A published rule is immutable; a change creates version n+1 and earlier
+  versions stay readable. (FR-HR-17, US-37)
+- Delivery recipients come from the rule and the letter status follows delivery.
+  (FR-HR-21, FR-HR-22, US-41, US-42)
+
+### EP-10 Console completion and quality
+
+**Goal.** HR can operate the whole letter lifecycle from the console, and the
+build is provably complete.
+
+- Edit, run, version, disable with a reason, manage templates, print a letter and
+  see expiring/pending/dead-letter lists. (FR-HR-18 to FR-HR-26, US-38 to US-45)
+- Named assignment, fire-date and catch-up tests; assignment-refusal and dry-run
+  UI flows; console coverage at least 65 percent. (FR-Q-01 to FR-Q-06, US-48)
+- Row-level security, transactional audit, exact idempotent refusal replay, no
+  angle-bracket placeholders, configured seed passwords. (FR-Q-03 to FR-Q-08)
+
+## Revision history
+
+- **2026-12-14.** Version 1.2 adds EP-09 and EP-10.
