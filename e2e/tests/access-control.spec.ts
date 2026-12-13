@@ -52,6 +52,53 @@ async function mockApi(page: Page, options: { rejectLogin?: boolean } = {}) {
       return;
     }
 
+    if (path === '/api/v1/users' && request.method() === 'POST') {
+      const payload = request.postDataJSON() as Record<string, unknown>;
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'user-new', isActive: true, ...payload }),
+      });
+      return;
+    }
+
+    if (path.startsWith('/api/v1/vehicles')) {
+      const vehicle = {
+        id: 'vehicle-1',
+        registration: 'DHAKA-TEST-1',
+        make: 'Volvo',
+        model: 'FH',
+        year: 2024,
+        isActive: true,
+      };
+      if (request.method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ items: [vehicle], page: 1, pageSize: 10, total: 1 }),
+        });
+        return;
+      }
+
+      const payload = request.postDataJSON() as Record<string, unknown>;
+      await route.fulfill({
+        status: request.method() === 'POST' ? 201 : 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...vehicle, ...payload }),
+      });
+      return;
+    }
+
+    if (path === '/api/v1/tenants' && request.method() === 'POST') {
+      const payload = request.postDataJSON() as Record<string, unknown>;
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'tenant-new', ...payload }),
+      });
+      return;
+    }
+
     if (path === '/api/v1/users') {
       await route.fulfill({
         status: 200,
@@ -226,4 +273,84 @@ test('sign out clears the session and the navigation', async ({ page }) => {
   await expect(page.locator('[data-testid="main-nav"]')).toHaveCount(0);
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test('company administrator creates a user with an employee ID', async ({ page }) => {
+  let posted: Record<string, unknown> | null = null;
+  await mockApi(page);
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/v1/users') && request.method() === 'POST') {
+      posted = request.postDataJSON() as Record<string, unknown>;
+    }
+  });
+
+  await signIn(page, 'company@acme.example');
+  await page.goto('/users');
+  await page.waitForSelector('[data-testid="users-table"]');
+  await page.locator('[data-testid="new-user"]').click();
+  await page.fill('#u-employee', 'EMP-ACME-777');
+  await page.fill('#u-name', 'New Employee');
+  await page.fill('#u-email', 'new.employee@acme.example');
+  await page.fill('#u-password', 'Test@12345');
+  await page.locator('[data-testid="save-user"]').click();
+
+  await expect(page.locator('.banner.ok')).toContainText('New Employee created');
+  expect(posted).not.toBeNull();
+  expect(posted!.employeeId).toBe('EMP-ACME-777');
+});
+
+test('fleet manager edits a vehicle from the modal form', async ({ page }) => {
+  let updated: Record<string, unknown> | null = null;
+  await mockApi(page);
+  page.on('request', (request) => {
+    if (request.url().includes('/api/v1/vehicles/vehicle-1') && request.method() === 'PUT') {
+      updated = request.postDataJSON() as Record<string, unknown>;
+    }
+  });
+
+  await signIn(page, 'fleet@acme.example');
+  await page.goto('/vehicles');
+  await page.waitForSelector('[data-testid="vehicles-table"]');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.locator('[data-testid="vehicle-form"]')).toBeVisible();
+  await page.fill('#make', 'Scania');
+  await page.locator('[data-testid="save-vehicle"]').click();
+
+  await expect(page.locator('.banner.ok')).toContainText('updated');
+  expect(updated).not.toBeNull();
+  expect(updated!.make).toBe('Scania');
+});
+
+test('platform administrator creates a company', async ({ page }) => {
+  let posted: Record<string, unknown> | null = null;
+  await mockApi(page);
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/v1/tenants') && request.method() === 'POST') {
+      posted = request.postDataJSON() as Record<string, unknown>;
+    }
+  });
+
+  await signIn(page, 'admin@acme.example');
+  await page.goto('/tenants');
+  await page.waitForSelector('[data-testid="tenants-table"]');
+  await page.locator('[data-testid="new-company"]').click();
+  await page.fill('#t-code', 'EAST');
+  await page.fill('#t-name', 'East Transport');
+  await page.locator('[data-testid="save-company"]').click();
+
+  await expect(page.locator('.banner.ok')).toContainText('East Transport created');
+  expect(posted).not.toBeNull();
+  expect(posted!.code).toBe('EAST');
+});
+
+test('documents form offers an optional attachment', async ({ page }) => {
+  await mockApi(page);
+  await signIn(page, 'fleet@acme.example');
+  await page.goto('/documents');
+  await page.locator('[data-testid="new-document"]').click();
+
+  const input = page.locator('#doc-file');
+  await expect(input).toBeVisible();
+  await expect(input).toHaveAttribute('type', 'file');
+  await expect(input).toHaveAttribute('accept', /application\/pdf/);
 });

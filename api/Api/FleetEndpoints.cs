@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Acme.Api.Application;
 using Acme.Api.Domain;
@@ -24,7 +25,9 @@ public static class FleetEndpoints
 
         api.MapGet("/documents", ListDocuments).RequireAuthorization("Staff");
         api.MapPost("/documents", CreateDocument).RequireAuthorization("FleetManager");
+        api.MapPost("/documents/upload", UploadDocument).RequireAuthorization("FleetManager").DisableAntiforgery();
         api.MapGet("/documents/{id:guid}", GetDocument).RequireAuthorization("Staff");
+        api.MapGet("/documents/{id:guid}/file", DownloadDocument).RequireAuthorization("Staff");
 
         api.MapGet("/eligibility", Eligibility).RequireAuthorization("Staff");
 
@@ -230,8 +233,103 @@ public static class FleetEndpoints
         return ApiHelpers.Page(items, p, s, total);
     }
 
-    private static async Task<IResult> CreateDocument(
-        DocumentRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    private const long MaxDocumentBytes = 5 * 1024 * 1024;
+    private static readonly string[] AllowedDocumentContentTypes =
+        ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+
+    private static Task<IResult> CreateDocument(
+        DocumentRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct) =>
+        SaveDocumentAsync(
+            new DocumentDraft(
+                request.DriverId,
+                request.VehicleId,
+                request.DocumentType,
+                request.Number,
+                request.IssueDate,
+                request.ExpiryDate,
+                null),
+            db,
+            tenant,
+            ct);
+
+    private static async Task<IResult> UploadDocument(
+        HttpRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        if (!request.HasFormContentType)
+        {
+            return ApiProblems.Validation([new("file", "Send the document as a multipart form.")]);
+        }
+
+        var form = await request.ReadFormAsync(ct);
+        var file = form.Files.GetFile("file");
+        var errors = new List<ValidationError>();
+
+        Guid? driverId = null;
+        if (!string.IsNullOrWhiteSpace(form["driverId"]))
+        {
+            if (Guid.TryParse(form["driverId"], out var parsedDriver))
+            {
+                driverId = parsedDriver;
+            }
+            else
+            {
+                errors.Add(new("driverId", "Driver is not valid."));
+            }
+        }
+
+        Guid? vehicleId = null;
+        if (!string.IsNullOrWhiteSpace(form["vehicleId"]))
+        {
+            if (Guid.TryParse(form["vehicleId"], out var parsedVehicle))
+            {
+                vehicleId = parsedVehicle;
+            }
+            else
+            {
+                errors.Add(new("vehicleId", "Vehicle is not valid."));
+            }
+        }
+
+        if (!DateOnly.TryParse(form["issueDate"], CultureInfo.InvariantCulture, out var issueDate))
+        {
+            errors.Add(new("issueDate", "Issue date is required."));
+        }
+
+        if (!DateOnly.TryParse(form["expiryDate"], CultureInfo.InvariantCulture, out var expiryDate))
+        {
+            errors.Add(new("expiryDate", "Expiry date is required."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return ApiProblems.Validation(errors);
+        }
+
+        return await SaveDocumentAsync(
+            new DocumentDraft(
+                driverId,
+                vehicleId,
+                form["documentType"].ToString(),
+                form["number"].ToString(),
+                issueDate,
+                expiryDate,
+                file),
+            db,
+            tenant,
+            ct);
+    }
+
+    private sealed record DocumentDraft(
+        Guid? DriverId,
+        Guid? VehicleId,
+        string DocumentType,
+        string Number,
+        DateOnly IssueDate,
+        DateOnly ExpiryDate,
+        IFormFile? File);
+
+    private static async Task<IResult> SaveDocumentAsync(
+        DocumentDraft request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
     {
         var errors = new List<ValidationError>();
         if (!DocumentTypes.All.Contains(request.DocumentType))
@@ -246,6 +344,16 @@ public static class FleetEndpoints
             errors.Add(new("issueDate", "Issue date cannot be in the future in Dhaka."));
         if (request.ExpiryDate <= request.IssueDate)
             errors.Add(new("expiryDate", "Expiry must be after the issue date."));
+        if (request.File is not null)
+        {
+            if (request.File.Length == 0)
+                errors.Add(new("file", "The attachment is empty."));
+            else if (request.File.Length > MaxDocumentBytes)
+                errors.Add(new("file", "Attachments must be 5 MB or smaller."));
+            else if (!AllowedDocumentContentTypes.Contains(request.File.ContentType))
+                errors.Add(new("file", "Use a PDF, JPEG, PNG or WebP attachment."));
+        }
+
         if (errors.Count > 0) return ApiProblems.Validation(errors);
 
         if (request.DriverId is not null &&
@@ -272,6 +380,17 @@ public static class FleetEndpoints
             ExpiryDate = request.ExpiryDate,
             IsActive = true
         };
+
+        if (request.File is not null)
+        {
+            using var buffer = new MemoryStream();
+            await request.File.CopyToAsync(buffer, ct);
+            document.FileData = buffer.ToArray();
+            document.FileName = Path.GetFileName(request.File.FileName);
+            document.ContentType = request.File.ContentType;
+            document.FileSize = request.File.Length;
+        }
+
         foreach (var old in existing)
         {
             old.IsActive = false;
@@ -281,8 +400,19 @@ public static class FleetEndpoints
         db.Documents.Add(document);
         await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Document", document.Id, "create", null,
-            new { document.DocumentType, document.Number, document.IssueDate, document.ExpiryDate }, ct);
-        return Results.Created($"/api/v1/documents/{document.Id}", DocumentDto(document, DateTime.UtcNow));
+            new { document.DocumentType, document.Number, document.IssueDate, document.ExpiryDate, document.FileName }, ct);
+        return Results.Created($"/api/v1/documents/{document.Id}",
+            DocumentDto(document, DateTime.UtcNow, null));
+    }
+
+    private static async Task<IResult> DownloadDocument(Guid id, AppDbContext db, CancellationToken ct)
+    {
+        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, ct);
+        if (document?.FileData is null) return ApiProblems.NotFound();
+        return Results.File(
+            document.FileData,
+            document.ContentType ?? "application/octet-stream",
+            enableRangeProcessing: true);
     }
 
     private static async Task<IResult> GetDocument(Guid id, AppDbContext db, CancellationToken ct)
@@ -465,7 +595,11 @@ public static class FleetEndpoints
         document.IsActive,
         document.SupersededById,
         status = ApiHelpers.DocumentStatus(document, nowUtc),
-        owner
+        owner,
+        fileName = document.FileName,
+        contentType = document.ContentType,
+        fileSize = document.FileSize,
+        hasFile = document.FileData is not null
     };
 
     private static async Task<Dictionary<Guid, string>> OwnerLabels(

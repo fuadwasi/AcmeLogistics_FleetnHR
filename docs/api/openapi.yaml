@@ -3,7 +3,7 @@ info:
   title: Acme.Api | v1
   version: 1.0.0
 servers:
-- url: http://localhost:5080/
+- url: http://erp.radiowavehub.com/
 paths:
   /swagger:
     get:
@@ -366,7 +366,28 @@ paths:
       responses:
         '200':
           description: OK
+  /api/v1/documents/upload:
+    post:
+      tags:
+      - FleetEndpoints
+      responses:
+        '200':
+          description: OK
   /api/v1/documents/{id}:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/documents/{id}/file:
     get:
       tags:
       - FleetEndpoints
@@ -1040,12 +1061,17 @@ components:
       required:
       - code
       - name
+      - defaultLanguage
       type: object
       properties:
         code:
           type: string
         name:
           type: string
+        defaultLanguage:
+          type:
+          - 'null'
+          - string
     TripActionRequest:
       required:
       - clientRecordedAt
@@ -1062,6 +1088,7 @@ components:
       - password
       - role
       - name
+      - employeeId
       type: object
       properties:
         email:
@@ -1072,11 +1099,16 @@ components:
           type: string
         name:
           type: string
+        employeeId:
+          type:
+          - 'null'
+          - string
     UserUpdateRequest:
       required:
       - name
       - role
       - isActive
+      - employeeId
       type: object
       properties:
         name:
@@ -1091,6 +1123,10 @@ components:
           type:
           - 'null'
           - boolean
+        employeeId:
+          type:
+          - 'null'
+          - string
     VehicleRequest:
       required:
       - registration

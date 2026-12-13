@@ -21,6 +21,7 @@ public sealed class User : TenantEntity
     public string PasswordHash { get; set; } = string.Empty;
     public string Role { get; set; } = Roles.Driver;
     public string Name { get; set; } = string.Empty;
+    public string? EmployeeId { get; set; }
     public bool IsActive { get; set; } = true;
     public int FailedLoginCount { get; set; }
     public DateTime? LockoutEndUtc { get; set; }
@@ -68,6 +69,10 @@ public sealed class Document : TenantEntity
     public DateOnly ExpiryDate { get; set; }
     public bool IsActive { get; set; } = true;
     public Guid? SupersededById { get; set; }
+    public string? FileName { get; set; }
+    public string? ContentType { get; set; }
+    public long? FileSize { get; set; }
+    public byte[]? FileData { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 

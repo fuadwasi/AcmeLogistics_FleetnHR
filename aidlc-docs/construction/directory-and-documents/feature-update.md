@@ -1,0 +1,93 @@
+# Directory, Company and Document Update
+
+**Project:** Project 3 - Acme Logistics Fleet and HR Letters
+**Date:** 2026-12-14
+**Trigger:** Reported that companies could not be added, users/drivers/vehicles
+could not be edited, employee IDs were missing, and fleet documents had no
+attachment or view option.
+
+## 1. What changed
+
+| Request | Change |
+|---|---|
+| Add a new company | `POST /api/v1/tenants` now takes an optional default language; the Companies screen has a New company modal for platform administrators |
+| Edit users | Users screen has a modal form for create and edit: employee ID, name, email, role, temporary password on create, active flag on edit |
+| Edit drivers | Drivers screen has a modal form for create and edit: employee ID (driver code), English and Bangla names, phone, email, licence, language, active flag |
+| Edit vehicles | Vehicles screen has a modal form for create and edit: registration, make, model, year, active flag |
+| Company-wise employee ID | `Users.EmployeeId`, unique per company through a filtered unique index; searchable and shown in the user list and in the edit form. Drivers already carried a company-scoped code, now labelled Employee ID |
+| Optional file on a fleet document | `POST /api/v1/documents/upload` accepts the document fields plus an optional file in a multipart form; files are stored with the document |
+| View an added document | `GET /api/v1/documents/{id}/file` returns the stored bytes; the Documents screen opens them in an in-app viewer (image or PDF frame) with a download link |
+| Role of the fleet manager | Documented below; no fleet entity was introduced |
+
+### Attachment rules
+
+- PDF, JPEG, PNG or WebP.
+- 5 MB maximum.
+- The attachment is optional; the JSON `POST /api/v1/documents` path is unchanged.
+- Upload and file read stay inside the existing policies: fleet roles create,
+  all staff read, other tenants get 404 through the query filter.
+
+### Role of the fleet manager
+
+There is no fleet entity in the brief or the model. A company owns vehicles and
+drivers directly; the fleet manager is the company role responsible for them:
+
+- create and edit vehicles and drivers;
+- record licences, registrations and insurance, including scans;
+- create and cancel trip assignments, which the eligibility gate blocks when a
+  document is not valid in Dhaka;
+- read trips and assignments; they cannot manage users, rules, letters, audit or
+  companies.
+
+Employees are **not** tagged to a fleet. Every user, driver and vehicle belongs
+to exactly one client company, and the company is the tenancy boundary. A fleet
+or depot dimension would be a new entity with its own tables, assignment rules
+and tests; it is deliberately out of scope for this assessment.
+
+## 2. Data model
+
+```text
+Users
+  EmployeeId nvarchar(40) null
+  unique index (TenantId, EmployeeId) filter [EmployeeId] IS NOT NULL
+
+Documents
+  FileName    nvarchar(260) null
+  ContentType nvarchar(100) null
+  FileSize    bigint        null
+  FileData    varbinary(max) null
+```
+
+Migration: `20261213180223_AddEmployeeIdAndDocumentFiles`.
+
+Existing users receive an employee ID on the next startup through an idempotent
+backfill (`EMP-<COMPANY>-<sequence>`); new seed users get one during seeding.
+
+## 3. Verification
+
+Local gates:
+
+```text
+dotnet test   20 unit + 62 API passed (9 new directory/document tests)
+ng test       12 Angular tests passed
+playwright    13 access-control and form tests passed
+make lint     exit 0
+```
+
+Live checks on https://erp.radiowavehub.com (`e2e/live-check5.mjs`, 14/14):
+
+```text
+users table shows employee IDs
+user created from the modal, listed with its employee ID, edited, deactivated
+vehicle edited from the modal and restored
+driver created from the modal and edited
+document saved with an attachment, row shows View
+attachment opens in the document viewer
+company created and listed
+company administrator still blocked from companies
+```
+
+API tests cover duplicate employee IDs (409), employee ID updates, upload and
+byte-for-byte download, unsupported attachment type (422), company creation by a
+platform administrator and refusal for a company administrator, and a driver
+edit.

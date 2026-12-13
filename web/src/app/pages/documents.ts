@@ -2,24 +2,23 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
+import { Modal } from '../core/modal';
 import { DocumentRow, DriverRow, VehicleRow, describeError } from '../core/models';
 
 @Component({
   selector: 'app-documents',
-  imports: [FormsModule],
+  imports: [FormsModule, Modal],
   template: `
     <header class="page-head">
       <div>
         <p class="eyebrow">Fleet</p>
         <h1>Documents</h1>
         <p class="muted">
-          Licences, registrations and insurance. Status is calculated in Dhaka time.
+          Licences, registrations and insurance with an optional scan or photo attachment.
         </p>
       </div>
       @if (canCreate) {
-        <button type="button" (click)="creating.set(!creating())">
-          {{ creating() ? 'Cancel' : 'New document' }}
-        </button>
+        <button type="button" (click)="openAdd()" data-testid="new-document">New document</button>
       }
     </header>
 
@@ -30,67 +29,106 @@ import { DocumentRow, DriverRow, VehicleRow, describeError } from '../core/model
       <p class="banner ok">{{ notice() }}</p>
     }
 
-    @if (creating() && canCreate) {
-      <form class="card" style="margin-bottom:14px" (ngSubmit)="create()">
-        <div class="form-grid">
-          <div class="field">
-            <label for="doc-type">Type</label>
-            <select id="doc-type" name="documentType" [(ngModel)]="form.documentType">
-              <option value="licence">Licence</option>
-              <option value="registration">Registration</option>
-              <option value="insurance">Insurance</option>
-            </select>
-          </div>
-          @if (form.documentType === 'licence') {
+    @if (formOpen() && canCreate) {
+      <app-modal title="New document" (closed)="formOpen.set(false)">
+        <form (ngSubmit)="create()" data-testid="document-form">
+          <div class="form-grid">
             <div class="field">
-              <label for="doc-driver">Driver</label>
-              <select id="doc-driver" name="driverId" [(ngModel)]="form.driverId">
-                <option value="">Select a driver</option>
-                @for (driver of drivers(); track driver.id) {
-                  <option [value]="driver.id">{{ driver.nameEn }} · {{ driver.code }}</option>
-                }
+              <label for="doc-type">Type</label>
+              <select id="doc-type" name="documentType" [(ngModel)]="form.documentType">
+                <option value="licence">Licence</option>
+                <option value="registration">Registration</option>
+                <option value="insurance">Insurance</option>
               </select>
             </div>
+            @if (form.documentType === 'licence') {
+              <div class="field">
+                <label for="doc-driver">Driver</label>
+                <select id="doc-driver" name="driverId" [(ngModel)]="form.driverId">
+                  <option value="">Select a driver</option>
+                  @for (driver of drivers(); track driver.id) {
+                    <option [value]="driver.id">{{ driver.nameEn }} · {{ driver.code }}</option>
+                  }
+                </select>
+              </div>
+            } @else {
+              <div class="field">
+                <label for="doc-vehicle">Vehicle</label>
+                <select id="doc-vehicle" name="vehicleId" [(ngModel)]="form.vehicleId">
+                  <option value="">Select a vehicle</option>
+                  @for (vehicle of vehicles(); track vehicle.id) {
+                    <option [value]="vehicle.id">{{ vehicle.registration }}</option>
+                  }
+                </select>
+              </div>
+            }
+            <div class="field">
+              <label for="doc-number">Number</label>
+              <input id="doc-number" name="number" [(ngModel)]="form.number" required />
+            </div>
+            <div class="field">
+              <label for="doc-issue">Issue date</label>
+              <input
+                id="doc-issue"
+                name="issueDate"
+                type="date"
+                [(ngModel)]="form.issueDate"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="doc-expiry">Expiry date</label>
+              <input
+                id="doc-expiry"
+                name="expiryDate"
+                type="date"
+                [(ngModel)]="form.expiryDate"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="doc-file">Attachment (optional)</label>
+              <input
+                id="doc-file"
+                name="file"
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                (change)="pickFile($event)"
+              />
+            </div>
+          </div>
+          <p class="muted" style="font-size:12px">PDF, JPEG, PNG or WebP, up to 5 MB.</p>
+          <div class="modal-actions">
+            <button type="button" class="ghost" (click)="formOpen.set(false)">Cancel</button>
+            <button type="submit" [disabled]="busy()" data-testid="save-document">
+              Save document
+            </button>
+          </div>
+        </form>
+      </app-modal>
+    }
+
+    @if (viewer(); as file) {
+      <app-modal [title]="file.name" (closed)="closeViewer()">
+        <div data-testid="file-viewer">
+          @if (file.isImage) {
+            <img
+              [src]="file.url"
+              [alt]="file.name"
+              style="max-width:100%;border:1px solid var(--line)"
+            />
           } @else {
-            <div class="field">
-              <label for="doc-vehicle">Vehicle</label>
-              <select id="doc-vehicle" name="vehicleId" [(ngModel)]="form.vehicleId">
-                <option value="">Select a vehicle</option>
-                @for (vehicle of vehicles(); track vehicle.id) {
-                  <option [value]="vehicle.id">{{ vehicle.registration }}</option>
-                }
-              </select>
-            </div>
+            <iframe
+              [src]="file.url"
+              [title]="file.name"
+              style="width:100%;height:60vh;border:1px solid var(--line)"
+            ></iframe>
           }
-          <div class="field">
-            <label for="doc-number">Number</label>
-            <input id="doc-number" name="number" [(ngModel)]="form.number" required />
-          </div>
-          <div class="field">
-            <label for="doc-issue">Issue date</label>
-            <input
-              id="doc-issue"
-              name="issueDate"
-              type="date"
-              [(ngModel)]="form.issueDate"
-              required
-            />
-          </div>
-          <div class="field">
-            <label for="doc-expiry">Expiry date</label>
-            <input
-              id="doc-expiry"
-              name="expiryDate"
-              type="date"
-              [(ngModel)]="form.expiryDate"
-              required
-            />
-          </div>
-          <button type="submit" [disabled]="busy()" data-testid="create-document">
-            Save document
-          </button>
+          <p class="modal-actions">
+            <a class="muted" [href]="file.url" [download]="file.name">Download</a>
+          </p>
         </div>
-      </form>
+      </app-modal>
     }
 
     <div class="toolbar">
@@ -119,6 +157,7 @@ import { DocumentRow, DriverRow, VehicleRow, describeError } from '../core/model
             <th>Issue</th>
             <th>Expiry</th>
             <th>Status</th>
+            <th>Attachment</th>
           </tr>
         </thead>
         <tbody>
@@ -138,6 +177,15 @@ import { DocumentRow, DriverRow, VehicleRow, describeError } from '../core/model
                 >
                   {{ row.status }}
                 </span>
+              </td>
+              <td>
+                @if (row.hasFile) {
+                  <button type="button" class="ghost" (click)="view(row)" data-testid="view-file">
+                    View {{ row.fileName }}
+                  </button>
+                } @else {
+                  <span class="muted">—</span>
+                }
               </td>
             </tr>
           }
@@ -170,9 +218,16 @@ export class DocumentsPage {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
-  protected readonly creating = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly viewer = signal<{
+    url: string;
+    type: string;
+    name: string;
+    isImage: boolean;
+  } | null>(null);
 
   protected type = '';
+  protected file: File | null = null;
   protected form = {
     documentType: 'licence',
     driverId: '',
@@ -200,6 +255,25 @@ export class DocumentsPage {
     return vehicle ? vehicle.registration : 'Vehicle';
   }
 
+  protected openAdd(): void {
+    this.form = {
+      documentType: 'licence',
+      driverId: '',
+      vehicleId: '',
+      number: '',
+      issueDate: new Date().toISOString().slice(0, 10),
+      expiryDate: new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10),
+    };
+    this.file = null;
+    this.error.set('');
+    this.formOpen.set(true);
+  }
+
+  protected pickFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.file = input.files && input.files.length > 0 ? input.files[0] : null;
+  }
+
   protected search(): void {
     this.page.set(1);
     void this.load();
@@ -215,22 +289,67 @@ export class DocumentsPage {
     this.notice.set('');
     this.busy.set(true);
     try {
-      await this.api.post('/api/v1/documents', {
-        documentType: this.form.documentType,
-        driverId: this.form.documentType === 'licence' ? this.form.driverId || null : null,
-        vehicleId: this.form.documentType === 'licence' ? null : this.form.vehicleId || null,
-        number: this.form.number,
-        issueDate: this.form.issueDate,
-        expiryDate: this.form.expiryDate,
-      });
+      const ownerId =
+        this.form.documentType === 'licence' ? this.form.driverId : this.form.vehicleId;
+      if (this.file) {
+        const body = new FormData();
+        body.set('documentType', this.form.documentType);
+        body.set('driverId', this.form.documentType === 'licence' ? this.form.driverId : '');
+        body.set('vehicleId', this.form.documentType === 'licence' ? '' : this.form.vehicleId);
+        body.set('number', this.form.number);
+        body.set('issueDate', this.form.issueDate);
+        body.set('expiryDate', this.form.expiryDate);
+        body.set('file', this.file, this.file.name);
+        if (!ownerId) {
+          throw {
+            status: 422,
+            error: { errors: { owner: ['Select the driver or vehicle first.'] } },
+          };
+        }
+        await this.api.postForm('/api/v1/documents/upload', body);
+      } else {
+        await this.api.post('/api/v1/documents', {
+          documentType: this.form.documentType,
+          driverId: this.form.documentType === 'licence' ? this.form.driverId || null : null,
+          vehicleId: this.form.documentType === 'licence' ? null : this.form.vehicleId || null,
+          number: this.form.number,
+          issueDate: this.form.issueDate,
+          expiryDate: this.form.expiryDate,
+        });
+      }
+
       this.notice.set('Document saved. The previous active document of that type was superseded.');
-      this.creating.set(false);
-      this.form.number = '';
+      this.formOpen.set(false);
+      this.file = null;
       await this.load();
     } catch (error) {
       this.error.set(describeError(error));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  protected async view(row: DocumentRow): Promise<void> {
+    this.error.set('');
+    try {
+      const blob = await this.api.getBlob(`/api/v1/documents/${row.id}/file`);
+      this.closeViewer();
+      this.viewer.set({
+        url: URL.createObjectURL(blob),
+        type: row.contentType ?? blob.type,
+        name: row.fileName ?? 'document',
+        isImage: (row.contentType ?? blob.type).startsWith('image/'),
+      });
+    } catch (error) {
+      this.error.set(describeError(error));
+    }
+  }
+
+  protected closeViewer(): void {
+    const current = this.viewer();
+    if (current) {
+      URL.revokeObjectURL(current.url);
+      this.viewer.set(null);
     }
   }
 
@@ -244,7 +363,7 @@ export class DocumentsPage {
         this.vehicles.set(vehicles.items);
       }
     } catch {
-      // The table still works without the owner labels.
+      // Owner labels are a convenience; the list still renders without them.
     }
   }
 

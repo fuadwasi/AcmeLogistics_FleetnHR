@@ -21,6 +21,14 @@ export class ApiService {
     return firstValueFrom(this.http.post<T>(path, body));
   }
 
+  postForm<T>(path: string, form: FormData): Promise<T> {
+    return firstValueFrom(this.http.post<T>(path, form));
+  }
+
+  getBlob(path: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(path, { responseType: 'blob' }));
+  }
+
   put<T>(path: string, body: unknown): Promise<T> {
     return firstValueFrom(this.http.put<T>(path, body));
   }

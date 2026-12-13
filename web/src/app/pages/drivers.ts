@@ -2,24 +2,23 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
+import { Modal } from '../core/modal';
 import { DriverRow, describeError } from '../core/models';
 
 @Component({
   selector: 'app-drivers',
-  imports: [FormsModule],
+  imports: [FormsModule, Modal],
   template: `
     <header class="page-head">
       <div>
         <p class="eyebrow">Fleet and HR</p>
         <h1>Drivers</h1>
         <p class="muted">
-          English and Bangla names. Search matches either name, the code or the licence.
+          Drivers are company employees. The driver code is their employee ID inside the company.
         </p>
       </div>
       @if (canCreate) {
-        <button type="button" (click)="creating.set(!creating())">
-          {{ creating() ? 'Cancel' : 'New driver' }}
-        </button>
+        <button type="button" (click)="openAdd()" data-testid="new-driver">New driver</button>
       }
     </header>
 
@@ -30,43 +29,59 @@ import { DriverRow, describeError } from '../core/models';
       <p class="banner ok">{{ notice() }}</p>
     }
 
-    @if (creating() && canCreate) {
-      <form class="card" style="margin-bottom:14px" (ngSubmit)="create()">
-        <div class="form-grid">
-          <div class="field">
-            <label for="d-code">Code</label>
-            <input id="d-code" name="code" [(ngModel)]="form.code" required />
+    @if (formOpen() && canCreate) {
+      <app-modal [title]="editing() ? 'Edit driver' : 'New driver'" (closed)="formOpen.set(false)">
+        <form (ngSubmit)="save()" data-testid="driver-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="d-code">Employee ID (driver code)</label>
+              <input id="d-code" name="code" [(ngModel)]="form.code" required />
+            </div>
+            <div class="field">
+              <label for="d-name-en">Name (English)</label>
+              <input id="d-name-en" name="nameEn" [(ngModel)]="form.nameEn" required />
+            </div>
+            <div class="field">
+              <label for="d-name-bn">Name (Bangla)</label>
+              <input id="d-name-bn" name="nameBn" [(ngModel)]="form.nameBn" required />
+            </div>
+            <div class="field">
+              <label for="d-phone">Phone</label>
+              <input id="d-phone" name="phone" [(ngModel)]="form.phone" />
+            </div>
+            <div class="field">
+              <label for="d-email">Email</label>
+              <input id="d-email" name="email" type="email" [(ngModel)]="form.email" />
+            </div>
+            <div class="field">
+              <label for="d-licence">Licence number</label>
+              <input
+                id="d-licence"
+                name="licenceNumber"
+                [(ngModel)]="form.licenceNumber"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="d-language">Language</label>
+              <select id="d-language" name="preferredLanguage" [(ngModel)]="form.preferredLanguage">
+                <option value="bn">Bangla</option>
+                <option value="en">English</option>
+              </select>
+            </div>
           </div>
-          <div class="field">
-            <label for="d-name-en">Name (English)</label>
-            <input id="d-name-en" name="nameEn" [(ngModel)]="form.nameEn" required />
+          <label class="check">
+            <input type="checkbox" name="isActive" [(ngModel)]="form.isActive" />
+            Driver is active
+          </label>
+          <div class="modal-actions">
+            <button type="button" class="ghost" (click)="formOpen.set(false)">Cancel</button>
+            <button type="submit" [disabled]="busy()" data-testid="save-driver">
+              {{ editing() ? 'Save changes' : 'Create driver' }}
+            </button>
           </div>
-          <div class="field">
-            <label for="d-name-bn">Name (Bangla)</label>
-            <input id="d-name-bn" name="nameBn" [(ngModel)]="form.nameBn" required />
-          </div>
-          <div class="field">
-            <label for="d-phone">Phone</label>
-            <input id="d-phone" name="phone" [(ngModel)]="form.phone" />
-          </div>
-          <div class="field">
-            <label for="d-email">Email</label>
-            <input id="d-email" name="email" type="email" [(ngModel)]="form.email" />
-          </div>
-          <div class="field">
-            <label for="d-licence">Licence number</label>
-            <input id="d-licence" name="licenceNumber" [(ngModel)]="form.licenceNumber" required />
-          </div>
-          <div class="field">
-            <label for="d-language">Language</label>
-            <select id="d-language" name="preferredLanguage" [(ngModel)]="form.preferredLanguage">
-              <option value="bn">Bangla</option>
-              <option value="en">English</option>
-            </select>
-          </div>
-          <button type="submit" [disabled]="busy()">Create driver</button>
-        </div>
-      </form>
+        </form>
+      </app-modal>
     }
 
     <div class="toolbar">
@@ -90,20 +105,23 @@ import { DriverRow, describeError } from '../core/models';
       <table data-testid="drivers-table">
         <thead>
           <tr>
+            <th>Employee ID</th>
             <th>English name</th>
             <th>Bangla name</th>
-            <th>Code</th>
             <th>Licence</th>
             <th>Language</th>
             <th>Status</th>
+            @if (canCreate) {
+              <th>Actions</th>
+            }
           </tr>
         </thead>
         <tbody>
           @for (row of rows(); track row.id) {
             <tr>
+              <td>{{ row.code }}</td>
               <td>{{ row.nameEn }}</td>
               <td>{{ row.nameBn }}</td>
-              <td>{{ row.code }}</td>
               <td>{{ row.licenceNumber }}</td>
               <td>{{ row.preferredLanguage }}</td>
               <td>
@@ -111,6 +129,11 @@ import { DriverRow, describeError } from '../core/models';
                   {{ row.isActive ? 'Active' : 'Inactive' }}
                 </span>
               </td>
+              @if (canCreate) {
+                <td>
+                  <button type="button" class="ghost" (click)="openEdit(row)">Edit</button>
+                </td>
+              }
             </tr>
           }
         </tbody>
@@ -140,7 +163,8 @@ export class DriversPage {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
-  protected readonly creating = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly editing = signal<DriverRow | null>(null);
 
   protected query = '';
   protected form = {
@@ -151,10 +175,60 @@ export class DriversPage {
     email: '',
     licenceNumber: '',
     preferredLanguage: 'bn',
+    isActive: true,
   };
 
   constructor() {
     void this.load();
+  }
+
+  protected openAdd(): void {
+    this.editing.set(null);
+    this.form = {
+      code: '',
+      nameEn: '',
+      nameBn: '',
+      phone: '',
+      email: '',
+      licenceNumber: '',
+      preferredLanguage: 'bn',
+      isActive: true,
+    };
+    this.error.set('');
+    this.formOpen.set(true);
+  }
+
+  protected openEdit(row: DriverRow): void {
+    this.editing.set(row);
+    this.form = {
+      code: row.code,
+      nameEn: row.nameEn,
+      nameBn: row.nameBn,
+      phone: row.phone,
+      email: row.email,
+      licenceNumber: row.licenceNumber,
+      preferredLanguage: row.preferredLanguage,
+      isActive: row.isActive,
+    };
+    this.error.set('');
+    this.formOpen.set(true);
+  }
+
+  protected async save(): Promise<void> {
+    const editing = this.editing();
+    await this.act(async () => {
+      const body = { ...this.form, preferredLanguage: this.form.preferredLanguage };
+      if (editing) {
+        await this.api.put(`/api/v1/drivers/${editing.id}`, body);
+        this.notice.set(`${this.form.nameEn} updated.`);
+      } else {
+        await this.api.post('/api/v1/drivers', body);
+        this.notice.set(`${this.form.nameEn} created.`);
+      }
+
+      this.formOpen.set(false);
+      await this.load();
+    });
   }
 
   protected search(): void {
@@ -167,24 +241,12 @@ export class DriversPage {
     void this.load();
   }
 
-  protected async create(): Promise<void> {
+  private async act(action: () => Promise<void>): Promise<void> {
     this.error.set('');
     this.notice.set('');
     this.busy.set(true);
     try {
-      await this.api.post('/api/v1/drivers', { ...this.form });
-      this.notice.set(`${this.form.nameEn} created.`);
-      this.creating.set(false);
-      this.form = {
-        code: '',
-        nameEn: '',
-        nameBn: '',
-        phone: '',
-        email: '',
-        licenceNumber: '',
-        preferredLanguage: 'bn',
-      };
-      await this.load();
+      await action();
     } catch (error) {
       this.error.set(describeError(error));
     } finally {

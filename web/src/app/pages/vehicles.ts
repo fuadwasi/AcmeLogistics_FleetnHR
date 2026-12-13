@@ -1,11 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
+import { Modal } from '../core/modal';
 import { VehicleRow, describeError } from '../core/models';
 
 @Component({
   selector: 'app-vehicles',
-  imports: [FormsModule],
+  imports: [FormsModule, Modal],
   template: `
     <header class="page-head">
       <div>
@@ -15,9 +16,7 @@ import { VehicleRow, describeError } from '../core/models';
           Vehicles in your company. Only a fleet manager can create or change one.
         </p>
       </div>
-      <button type="button" (click)="creating.set(!creating())">
-        {{ creating() ? 'Cancel' : 'New vehicle' }}
-      </button>
+      <button type="button" (click)="openAdd()">New vehicle</button>
     </header>
 
     @if (error()) {
@@ -27,30 +26,42 @@ import { VehicleRow, describeError } from '../core/models';
       <p class="banner ok">{{ notice() }}</p>
     }
 
-    @if (creating()) {
-      <form class="card" style="margin-bottom:14px" (ngSubmit)="create()">
-        <div class="form-grid">
-          <div class="field">
-            <label for="reg">Registration</label>
-            <input id="reg" name="registration" [(ngModel)]="form.registration" required />
+    @if (formOpen()) {
+      <app-modal
+        [title]="editing() ? 'Edit vehicle' : 'New vehicle'"
+        (closed)="formOpen.set(false)"
+      >
+        <form (ngSubmit)="save()" data-testid="vehicle-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="reg">Registration</label>
+              <input id="reg" name="registration" [(ngModel)]="form.registration" required />
+            </div>
+            <div class="field">
+              <label for="make">Make</label>
+              <input id="make" name="make" [(ngModel)]="form.make" required />
+            </div>
+            <div class="field">
+              <label for="model">Model</label>
+              <input id="model" name="model" [(ngModel)]="form.model" required />
+            </div>
+            <div class="field">
+              <label for="year">Year</label>
+              <input id="year" name="year" type="number" [(ngModel)]="form.year" required />
+            </div>
           </div>
-          <div class="field">
-            <label for="make">Make</label>
-            <input id="make" name="make" [(ngModel)]="form.make" required />
+          <label class="check">
+            <input type="checkbox" name="isActive" [(ngModel)]="form.isActive" />
+            Vehicle is active
+          </label>
+          <div class="modal-actions">
+            <button type="button" class="ghost" (click)="formOpen.set(false)">Cancel</button>
+            <button type="submit" [disabled]="busy()" data-testid="save-vehicle">
+              {{ editing() ? 'Save changes' : 'Create vehicle' }}
+            </button>
           </div>
-          <div class="field">
-            <label for="model">Model</label>
-            <input id="model" name="model" [(ngModel)]="form.model" required />
-          </div>
-          <div class="field">
-            <label for="year">Year</label>
-            <input id="year" name="year" type="number" [(ngModel)]="form.year" required />
-          </div>
-          <button type="submit" [disabled]="busy()" data-testid="create-vehicle">
-            Create vehicle
-          </button>
-        </div>
-      </form>
+        </form>
+      </app-modal>
     }
 
     <div class="toolbar">
@@ -95,9 +106,7 @@ import { VehicleRow, describeError } from '../core/models';
                 </span>
               </td>
               <td>
-                <button type="button" class="ghost" (click)="toggle(row)" [disabled]="busy()">
-                  {{ row.isActive ? 'Deactivate' : 'Reactivate' }}
-                </button>
+                <button type="button" class="ghost" (click)="openEdit(row)">Edit</button>
               </td>
             </tr>
           }
@@ -126,13 +135,70 @@ export class VehiclesPage {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
-  protected readonly creating = signal(false);
+  protected readonly formOpen = signal(false);
+  protected readonly editing = signal<VehicleRow | null>(null);
 
   protected query = '';
-  protected form = { registration: '', make: '', model: '', year: new Date().getFullYear() };
+  protected form = {
+    registration: '',
+    make: '',
+    model: '',
+    year: new Date().getFullYear(),
+    isActive: true,
+  };
 
   constructor() {
     void this.load();
+  }
+
+  protected openAdd(): void {
+    this.editing.set(null);
+    this.form = {
+      registration: '',
+      make: '',
+      model: '',
+      year: new Date().getFullYear(),
+      isActive: true,
+    };
+    this.error.set('');
+    this.formOpen.set(true);
+  }
+
+  protected openEdit(row: VehicleRow): void {
+    this.editing.set(row);
+    this.form = {
+      registration: row.registration,
+      make: row.make,
+      model: row.model,
+      year: row.year,
+      isActive: row.isActive,
+    };
+    this.error.set('');
+    this.formOpen.set(true);
+  }
+
+  protected async save(): Promise<void> {
+    const editing = this.editing();
+    await this.act(async () => {
+      const body = {
+        registration: this.form.registration,
+        make: this.form.make,
+        model: this.form.model,
+        year: Number(this.form.year),
+        isActive: this.form.isActive,
+      };
+
+      if (editing) {
+        await this.api.put(`/api/v1/vehicles/${editing.id}`, body);
+        this.notice.set(`${this.form.registration} updated.`);
+      } else {
+        await this.api.post('/api/v1/vehicles', body);
+        this.notice.set(`${this.form.registration} created.`);
+      }
+
+      this.formOpen.set(false);
+      await this.load();
+    });
   }
 
   protected search(): void {
@@ -143,35 +209,6 @@ export class VehiclesPage {
   protected go(step: number): void {
     this.page.set(Math.max(1, this.page() + step));
     void this.load();
-  }
-
-  protected async toggle(row: VehicleRow): Promise<void> {
-    await this.act(async () => {
-      await this.api.put(`/api/v1/vehicles/${row.id}`, {
-        registration: row.registration,
-        make: row.make,
-        model: row.model,
-        year: row.year,
-        isActive: !row.isActive,
-      });
-      this.notice.set(`${row.registration} ${row.isActive ? 'deactivated' : 'reactivated'}.`);
-      await this.load();
-    });
-  }
-
-  protected async create(): Promise<void> {
-    await this.act(async () => {
-      await this.api.post('/api/v1/vehicles', {
-        registration: this.form.registration,
-        make: this.form.make,
-        model: this.form.model,
-        year: Number(this.form.year),
-      });
-      this.notice.set(`${this.form.registration} created.`);
-      this.creating.set(false);
-      this.form = { registration: '', make: '', model: '', year: new Date().getFullYear() };
-      await this.load();
-    });
   }
 
   private async act(action: () => Promise<void>): Promise<void> {

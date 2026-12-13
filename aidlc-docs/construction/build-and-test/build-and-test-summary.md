@@ -14,10 +14,10 @@ the selection is printed on every run and recorded as a deviation below.
 |---|---|
 | `dotnet build` | 0 errors |
 | Unit tests | 20 passed, 0 failed |
-| API tests | 53 passed, 0 failed |
+| API tests | 62 passed, 0 failed |
 | Angular unit tests | 12 passed, 0 failed |
-| Access-control API tests | 13 of the 53 above |
-| Playwright UI tests | 9 passed, 0 failed |
+| Access-control API tests | 22 of the 62 above |
+| Playwright UI tests | 13 passed, 0 failed |
 | API line coverage | 80.59 percent |
 | Console line coverage | 100 percent |
 | `dotnet format --verify-no-changes` | exit 0 |
@@ -40,9 +40,9 @@ Build succeeded.
 0 Error(s)
 
 Passed! - Failed: 0, Passed: 20 - Acme.UnitTests.dll
-Passed! - Failed: 0, Passed: 53 - Acme.ApiTests.dll
+Passed! - Failed: 0, Passed: 62 - Acme.ApiTests.dll
 Test Files 3 passed, Tests 12 passed - Angular
-9 passed - Playwright
+13 passed - Playwright
 
 API line coverage: 80.59%
 Console coverage: 100% statements, 100% branches, 100% functions, 100% lines
@@ -157,8 +157,8 @@ state of this reference machine.
 2. OpenAPI export to `docs/api/openapi.yaml`, final README, SUBMISSION, cleanup
    and the final audit are outside Phases 16-19.
 
-The hand-in follow-ups are complete: `docs/api/openapi.yaml` is exported (37
-paths, 50 operations), `SUBMISSION.md` is filled, the working `docs/` files were
+The hand-in follow-ups are complete: `docs/api/openapi.yaml` is exported (39
+paths, 52 operations), `SUBMISSION.md` is filled, the working `docs/` files were
 archived outside the repository, and the submission is tagged `submission-v1`.
 
 The `System.Security.Cryptography.Pkcs` advisory is resolved: the package is
@@ -174,6 +174,7 @@ packages for either project.
 - `tests/api/FleetAndRulesTests.cs`
 - `tests/api/OutboxTests.cs`
 - `tests/api/AccessControlTests.cs`
+- `tests/api/DirectoryAndDocumentTests.cs`
 - `web/src/app/app.spec.ts`
 - `web/src/app/screen.spec.ts`
 - `e2e/tests/access-control.spec.ts`

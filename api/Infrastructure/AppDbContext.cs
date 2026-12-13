@@ -47,7 +47,11 @@ public sealed class AppDbContext(
             entity.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
             entity.Property(x => x.Role).HasMaxLength(40).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.EmployeeId).HasMaxLength(40);
             entity.HasIndex(x => new { x.TenantId, x.Email }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.EmployeeId })
+                .IsUnique()
+                .HasFilter("[EmployeeId] IS NOT NULL");
         });
 
         modelBuilder.Entity<RefreshToken>(entity =>
@@ -85,6 +89,8 @@ public sealed class AppDbContext(
             entity.HasKey(x => x.Id);
             entity.Property(x => x.DocumentType).HasMaxLength(20).IsRequired();
             entity.Property(x => x.Number).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.FileName).HasMaxLength(260);
+            entity.Property(x => x.ContentType).HasMaxLength(100);
             entity.HasIndex(x => new { x.TenantId, x.DriverId, x.VehicleId, x.DocumentType, x.IsActive });
             entity.HasIndex(x => new { x.TenantId, x.ExpiryDate });
             entity.ToTable(table =>

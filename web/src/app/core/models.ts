@@ -36,6 +36,7 @@ export interface UserRow {
   name: string;
   email: string;
   role: Role;
+  employeeId: string | null;
   isActive: boolean;
   createdAtUtc: string;
 }
@@ -73,6 +74,10 @@ export interface DocumentRow {
   isActive: boolean;
   status: string;
   owner: string | null;
+  fileName: string | null;
+  contentType: string | null;
+  fileSize: number | null;
+  hasFile: boolean;
 }
 
 export interface TripRow {

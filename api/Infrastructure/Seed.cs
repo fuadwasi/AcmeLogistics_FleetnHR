@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Acme.Api.Domain;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Acme.Api.Infrastructure;
@@ -59,6 +60,7 @@ public static class Seed
     {
         if (db.Tenants.Any())
         {
+            await BackfillEmployeeIdsAsync(db, cancellationToken);
             return;
         }
 
@@ -87,8 +89,13 @@ public static class Seed
             ]);
         }
 
+        var employeeSequence = new Dictionary<Guid, int>();
         foreach (var user in users)
         {
+            var next = employeeSequence.GetValueOrDefault(user.TenantId) + 1;
+            employeeSequence[user.TenantId] = next;
+            var tenantCode = tenants.First(t => t.Id == user.TenantId).Code;
+            user.EmployeeId = $"EMP-{tenantCode}-{next:000}";
             user.PasswordHash = hasher.HashPassword(user, user.PasswordHash);
         }
 
@@ -210,6 +217,47 @@ public static class Seed
         };
         db.Trips.Add(firstTrip);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task BackfillEmployeeIdsAsync(AppDbContext db, CancellationToken ct)
+    {
+        var missing = await db.Users.IgnoreQueryFilters()
+            .Where(u => u.EmployeeId == null)
+            .ToListAsync(ct);
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        var tenantCodes = await db.Tenants.IgnoreQueryFilters()
+            .ToDictionaryAsync(t => t.Id, t => t.Code, ct);
+        var taken = new HashSet<string>(
+            await db.Users.IgnoreQueryFilters()
+                .Where(u => u.EmployeeId != null)
+                .Select(u => u.EmployeeId!)
+                .ToListAsync(ct),
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var group in missing.GroupBy(u => u.TenantId))
+        {
+            var code = tenantCodes.GetValueOrDefault(group.Key, "CO");
+            var sequence = 0;
+            foreach (var user in group.OrderBy(u => u.CreatedAtUtc).ThenBy(u => u.Email))
+            {
+                string candidate;
+                do
+                {
+                    sequence++;
+                    candidate = $"EMP-{code}-{sequence:000}";
+                }
+                while (taken.Contains(candidate));
+
+                user.EmployeeId = candidate;
+                taken.Add(candidate);
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
     }
 
     private static User NewUser(Tenant tenant, string email, string password, string role, string name) =>

@@ -107,7 +107,7 @@ async function token(page) {
   await page.fill('#make', 'Volvo');
   await page.fill('#model', 'FH');
   await page.fill('#year', '2024');
-  await page.click('[data-testid="create-vehicle"]');
+  await page.click('[data-testid="save-vehicle"]');
   await page.waitForSelector('.banner.ok', { timeout: 15000 });
   check('fleet manager created a vehicle', true, registration);
 

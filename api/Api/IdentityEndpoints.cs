@@ -176,11 +176,23 @@ public static class IdentityEndpoints
             return ApiProblems.Conflict("DUPLICATE_TENANT_CODE", "A company with this code already exists.");
         }
 
-        var created = new Tenant { Code = request.Code.Trim(), Name = request.Name.Trim() };
+        var language = string.IsNullOrWhiteSpace(request.DefaultLanguage) ? "en" : request.DefaultLanguage.Trim();
+        if (language is not ("en" or "bn"))
+        {
+            return ApiProblems.Validation([new("defaultLanguage", "Use en or bn.")]);
+        }
+
+        var created = new Tenant
+        {
+            Code = request.Code.Trim().ToUpperInvariant(),
+            Name = request.Name.Trim(),
+            DefaultLanguage = language
+        };
         db.Tenants.Add(created);
         await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Tenant", created.Id, "create", null, new { created.Code, created.Name }, ct);
-        return Results.Created($"/api/v1/tenants/{created.Id}", new { created.Id, created.Code, created.Name });
+        return Results.Created($"/api/v1/tenants/{created.Id}",
+            new { created.Id, created.Code, created.Name, created.DefaultLanguage });
     }
 
     private static async Task<IResult> ListUsers(
@@ -200,13 +212,14 @@ public static class IdentityEndpoints
 
         if (!string.IsNullOrWhiteSpace(q))
         {
-            query = query.Where(u => u.Name.Contains(q) || u.Email.Contains(q));
+            query = query.Where(u =>
+                u.Name.Contains(q) || u.Email.Contains(q) || (u.EmployeeId != null && u.EmployeeId.Contains(q)));
         }
 
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(u => u.Name)
             .Skip((p - 1) * s).Take(s)
-            .Select(u => new { u.Id, u.Name, u.Email, u.Role, u.IsActive, u.CreatedAtUtc })
+            .Select(u => new { u.Id, u.Name, u.Email, u.Role, u.EmployeeId, u.IsActive, u.CreatedAtUtc })
             .ToListAsync(ct);
         return ApiHelpers.Page(items, p, s, total);
     }
@@ -226,6 +239,12 @@ public static class IdentityEndpoints
         if (!Roles.All.Contains(request.Role)) errors.Add(new("role", "Use a known role."));
         if (errors.Count > 0) return ApiProblems.Validation(errors);
 
+        var employeeId = string.IsNullOrWhiteSpace(request.EmployeeId) ? null : request.EmployeeId.Trim();
+        if (employeeId is not null && await db.Users.AnyAsync(u => u.EmployeeId == employeeId, ct))
+        {
+            return ApiProblems.Conflict("DUPLICATE_EMPLOYEE_ID", "A user with this employee ID already exists in the company.");
+        }
+
         if (!CanAssignRole(tenant, request.Role))
         {
             return ApiProblems.Forbidden(
@@ -244,12 +263,14 @@ public static class IdentityEndpoints
             Email = request.Email.Trim(),
             Role = request.Role,
             Name = request.Name.Trim(),
+            EmployeeId = employeeId,
             IsActive = true
         };
         user.PasswordHash = hasher.HashPassword(user, request.Password);
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
-        await ApiHelpers.AuditAsync(db, tenant, "User", user.Id, "create", null, new { user.Email, user.Role, user.Name }, ct);
+        await ApiHelpers.AuditAsync(db, tenant, "User", user.Id, "create", null,
+            new { user.Email, user.Role, user.Name, user.EmployeeId }, ct);
         return Results.Created($"/api/v1/users/{user.Id}", UserDto(user));
     }
 
@@ -300,13 +321,23 @@ public static class IdentityEndpoints
             }
         }
 
-        var before = new { user.Name, user.Role, user.IsActive };
+        var nextEmployeeId = request.EmployeeId is null
+            ? user.EmployeeId
+            : (string.IsNullOrWhiteSpace(request.EmployeeId) ? null : request.EmployeeId.Trim());
+        if (nextEmployeeId != user.EmployeeId && nextEmployeeId is not null &&
+            await db.Users.AnyAsync(u => u.Id != user.Id && u.EmployeeId == nextEmployeeId, ct))
+        {
+            return ApiProblems.Conflict("DUPLICATE_EMPLOYEE_ID", "A user with this employee ID already exists in the company.");
+        }
+
+        var before = new { user.Name, user.Role, user.EmployeeId, user.IsActive };
         if (!string.IsNullOrWhiteSpace(request.Name)) user.Name = request.Name.Trim();
         if (request.Role is not null) user.Role = request.Role;
+        if (request.EmployeeId is not null) user.EmployeeId = nextEmployeeId;
         if (request.IsActive is not null) user.IsActive = request.IsActive.Value;
         await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "User", user.Id, "update", before,
-            new { user.Name, user.Role, user.IsActive }, ct);
+            new { user.Name, user.Role, user.EmployeeId, user.IsActive }, ct);
         return Results.Ok(UserDto(user));
     }
 
@@ -345,6 +376,7 @@ public static class IdentityEndpoints
         user.Name,
         user.Email,
         user.Role,
+        user.EmployeeId,
         user.IsActive,
         user.CreatedAtUtc
     };

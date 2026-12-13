@@ -73,6 +73,20 @@ dry run and letters, and a driver is pointed at the mobile application. Guests
 and forbidden deep links are redirected, and every API call is authorised
 server-side, not just hidden in the interface.
 
+Companies, users, drivers and vehicles are created and edited from modal forms.
+Each user has a company-scoped employee ID, shown and searchable in the user
+list; drivers use their driver code as their employee ID. Fleet documents accept
+an optional PDF, JPEG, PNG or WebP scan up to 5 MB and can be opened in an
+in-app viewer. Platform administrators create companies from the Companies
+screen.
+
+**Fleet manager role.** There is no fleet entity: a company owns its vehicles and
+drivers directly. The fleet manager maintains both, records documents, and
+creates or cancels assignments; the eligibility gate blocks an assignment when a
+licence, registration or insurance is not valid in Dhaka. Employees are not
+tagged to a fleet; every record belongs to exactly one client company, and that
+company is the tenancy boundary.
+
 The committed API contract is `docs/api/openapi.yaml`, exported from the running
 service. Swagger UI is at `/swagger` and the JSON document at
 `/openapi/v1.json`.

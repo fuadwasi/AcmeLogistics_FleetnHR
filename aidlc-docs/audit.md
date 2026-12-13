@@ -311,3 +311,15 @@
 **Context**: "All reported permission and UI issues are fixed and verified on the live host; repeated audit passes found no remaining failures."
 
 ---
+
+## CONSTRUCTION - Company, directory and document updates
+
+**Timestamp**: 2026-12-14T00:15:00Z
+
+**User Input**: "i found a lot of issues. like no new companies can be added. not able to edit the already added user, driver, Vehicles information. there should be a seperate form to do these things. on add/edit click there can be a popup form where the information can be modified. also there will be a company wise employee id field needed. i can't see any of them. there should be a optional file upload system on the Fleet Documents entry form and a document show option if the document is added. the big question is what will be the role of the fleet manager? will employees be tagged with any fleet?"
+
+**AI Response**: "Added company creation from the Companies screen with an optional default language. Replaced the inline forms with modal create/edit dialogs for users, drivers and vehicles. Added a company-scoped employee ID to users with a filtered unique index, search, list column and backfill for existing rows; the driver code is labelled Employee ID. Fleet documents accept an optional PDF, JPEG, PNG or WebP attachment up to 5 MB through a multipart endpoint, are stored with the document, and open in an in-app viewer. Documented that there is no fleet entity: the fleet manager owns vehicles, drivers, documents and assignments for the company, and employees are not tagged to a fleet. Added migration `20261213180223_AddEmployeeIdAndDocumentFiles`, 9 API tests, 4 Playwright tests and a 14-check live suite; all gates pass and the site was redeployed."
+
+**Context**: "All reported gaps are implemented and verified on the hosted site; the fleet-manager scope is recorded in the README and the feature-update document."
+
+---
