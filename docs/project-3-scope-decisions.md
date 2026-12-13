@@ -14,7 +14,7 @@ This file records the two product decisions left open in `project-3-requirements
 |---|---|---|---|
 | `D-12` | Angular console depth | Option A: sign-in, user CRUD, fleet list/detail/edit, dispatch form with refusal, rule editor and publish, dry run, letter list and resend. No dispatch board. | Open item 1 of the requirement file |
 | `D-13` | Rule trigger semantics | Exact fire date per subject, not a rolling window. A rule fires once when its computed fire date has arrived and no letter exists for that rule and subject reference. | Ambiguity in `D-02` of the requirement file |
-| `D-14` | Cool-down | 30 days by default, configurable per rule from 1 to 365. Same letter means same driver, same rule and same subject reference. | Confirms `D-03` of the requirement file |
+| `D-14` | Cool-down | 30 days by default, configurable per rule from 1 to 365. Same letter means same driver, same letter event and same subject reference, across rule versions. | Confirms `D-03` of the requirement file |
 
 ## 2. D-12 Console scope
 
@@ -66,7 +66,7 @@ It then stops firing for that subject reference. There is no rolling window and 
 
 - The letter date is predictable: HR can say "the letter goes out on 17 January", and the dry run shows one row per driver rather than fourteen.
 - A missed job does not lose the letter. Because the condition is "fire date has arrived", a run on the 18th, after downtime on the 17th, still sends once rather than skipping the episode.
-- Duplicate protection is layered: the uniqueness of the letter per rule and subject reference is the primary guard, and the cool-down is the second guard against a republished rule or a re-recorded document.
+- Duplicate protection is layered: the uniqueness of the letter per rule and subject reference is the primary guard, and the cool-down is the second guard against a republished rule or a new rule lineage.
 
 ### 3.3 Consequences
 
@@ -87,13 +87,13 @@ In the discussion, a cadence of "warn at 14 days, again at 7" was described as p
 
 ### 4.1 Ruling
 
-The default cool-down is 30 days, configurable per rule from 1 to 365. "The same letter" means the same driver, the same rule and the same subject reference, regardless of template wording or rule version.
+The default cool-down is 30 days, configurable per rule from 1 to 365. "The same letter" means the same driver, the same letter event and the same subject reference, regardless of rule lineage, template wording or rule version.
 
 ### 4.2 What the number does and does not do
 
 | It does | It does not |
 |---|---|
-| Block a second letter for the same rule and subject reference inside the window | Delay the first letter |
+| Block a second letter for the same driver, event and subject reference inside the window | Delay the first letter |
 | Suppress a republished rule version that would re-send the same episode | Block a letter for a different driver |
 | Record a suppression with the date it lifts, visible in the dry run | Block a letter for a renewed document |
 
@@ -123,8 +123,8 @@ The cool-down is a ceiling, not a schedule, so its only job is to decide how lon
 |---|---|
 | `LetterRule` | Stores `direction`, `offsetDays`, `coolDownDays`; no change to the field set |
 | Fire date | Computed, not stored: derived from the subject's expiry and the rule offset in Dhaka |
-| Letter uniqueness | Unique on tenant, driver, rule and subject reference; this is the primary duplicate guard |
-| Cool-down query | Existence check on the same tuple within `coolDownDays`; suppression stored on the letter attempt or a suppression row |
+| Letter uniqueness | Unique on tenant, driver, rule and subject reference; this is the exact-rule primary guard |
+| Cool-down query | Existence check on tenant, driver, event and subject reference across rule versions within `coolDownDays`; suppression stored in a suppression row |
 | Scheduler | Daily in Dhaka; idempotent; catches up a missed day once |
 | API | No route changes |
 | Console | No screen change beyond the ten listed in section 2.1 |

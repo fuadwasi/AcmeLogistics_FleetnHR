@@ -34,7 +34,7 @@ The platform document defers the fleet module to "Phase 4, if required". The bri
 | Letters | Bilingual templates, safe rendering, outbox with retry and dead-letter | Graded items 04 and 06 |
 | Dry run | Preview with no letter, no email, no side effect | Graded item 05 |
 | Audit | Attribution for eligibility, rule and letter changes | Supports items 01 and 04; assessment expects evidence |
-| Web console | Angular sign-in, route guards, role navigation, user CRUD, plus operational list/detail and dry-run screens | Explicit user requirement, and makes the system demonstrable |
+| Web console | Angular sign-in, route guards, role navigation, user CRUD, plus operational list/detail, assignment form, rule editor and dry-run screens. **No dispatch board in this release.** | Explicit user requirement, and makes the system demonstrable |
 
 ### 2.2 Defer
 
@@ -210,7 +210,7 @@ These come from the high-level document because they strengthen a graded behavio
 
 ### D-01 What "expires today" means
 
-A document whose expiry date is 11 December 2026 is valid for the whole of 11 December in Asia/Dhaka, until 23:59:59.999 +06:00, and is expired from 00:00 +06:00 on 12 December. Eligibility is evaluated at the action instant: the planned start for an assignment, the actual start for a trip. A null, unparseable or future-dated expiry is invalid, and invalid blocks.
+A document whose expiry date is 11 December 2026 is valid for the whole of 11 December in Asia/Dhaka, until 23:59:59.999 +06:00, and is expired from 00:00 +06:00 on 12 December. Eligibility is evaluated at the action instant: the planned start for an assignment, the actual start for a trip. A future expiry is valid and expected. A null or unparseable expiry, an expiry that is not after the issue date, or an issue date in the future is invalid, and invalid blocks.
 
 **Reason.** A depot reads "expires on the 11th" as "legal on the 11th". Blocking at 00:00 on the 11th strands a truck that is insured for the whole day and teaches dispatchers to distrust the system. Midnight-to-midnight matches the wording on the paper and removes a partial-day ambiguity. Treating an unknown date as invalid is the only safe failure, because the alternative is to guess a legal date.
 
@@ -218,9 +218,9 @@ A document whose expiry date is 11 December 2026 is valid for the whole of 11 De
 
 ### D-02 How a rule is written, validated and kept from clashing
 
-A rule is a versioned data row authored in the console or by API. It carries name, event, document type, offset and direction, template, cool-down, recipients and language policy. Saving creates or edits a draft. Validation is a separate call returning every error at once: required fields, offset 0 to 180 days, cool-down 1 to 365 days, a template that exists, is approved and has both languages, placeholders on the whitelist, and known recipient roles. Publishing requires the HR role, re-runs validation, runs conflict detection and creates an immutable version.
+A rule is a versioned data row authored in the console or by API. It carries name, event, document type, offset and direction, template, cool-down, recipients and a fixed driver-preferred language policy; every rule requires English and Bangla templates. Saving creates or edits a draft. Validation is a separate call returning every error at once: required fields, offset 0 to 180 days, cool-down 1 to 365 days, approved English and Bangla templates, placeholders on the whitelist, and known recipient roles. Publishing requires the HR role, re-runs validation, runs conflict detection and creates an immutable version.
 
-Conflict detection uses a deterministic key of tenant, event, document type, template and language. Two rules sharing it conflict, and the second cannot publish; the response names the existing rule. A change publishes version n+1 and the earlier version stays readable.
+Conflict detection uses a deterministic key of tenant, event, document type, template and language, reserved for both English and Bangla. Two rules sharing it conflict, and the second cannot publish; the response names the existing rule. A change publishes version n+1 and the earlier version stays readable.
 
 **Reason.** The observed defect is a doubled letter, produced either by two rules firing on the same event with the same template, or by one rule edited in place so nobody can reconstruct what was sent. The conflict key catches the first; immutability plus versioning catches the second. Re-validating at publish matters because a template can be unapproved between save and publish.
 
@@ -228,11 +228,11 @@ Conflict detection uses a deterministic key of tenant, event, document type, tem
 
 ### D-03 Cool-down length and what counts as the same letter
 
-The default cool-down is 30 days, configurable per rule from 1 to 365. "The same letter" means the same driver, the same rule and the same subject reference, regardless of template wording. For an expiry letter the subject reference is the document identifier, so a renewal creates a new reference and a letter may issue immediately; a retry, a re-evaluation or a new rule version does not.
+The default cool-down is 30 days, configurable per rule from 1 to 365. "The same letter" means the same driver, the same letter event and the same subject reference, regardless of rule lineage, template wording or rule version. The subject reference is a stable business key: document type, document number and issue date for an expiry letter, and the warning episode id for a warning. It is not the database row id, so a corrected re-record keeps the same reference while a genuine renewal creates a new one and may issue immediately; a retry, a re-evaluation or a new rule version does not.
 
-**Reason.** Thirty days matches the monthly review cycle, absorbs a retry storm and a daily evaluation, and still allows a fresh warning on a renewed document or a new violation. Keying on the document rather than the driver is what makes a renewal produce a letter without weakening duplicate protection.
+**Reason.** Thirty days matches the monthly review cycle, absorbs a retry storm and a daily evaluation, and still allows a fresh warning on a renewed document or a new violation. Keying on the stable document reference rather than the driver is what makes a renewal produce a letter without weakening duplicate protection; keying the cool-down on the event rather than the rule lineage stops a republished rule from re-sending the same episode.
 
-**Consequence.** The dry run must show the lift date for a suppressed letter, because a suppression is otherwise invisible. Rewording a template does not reset the clock, which is intended: a rewording is not a new event.
+**Consequence.** The dry run must show the lift date for a suppressed letter, because a suppression is otherwise invisible. Rewording a template or publishing a new rule version does not reset the clock, which is intended: a rewording is not a new event.
 
 ### D-04 Mobile API versioning
 
