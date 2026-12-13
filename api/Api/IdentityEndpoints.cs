@@ -34,6 +34,7 @@ public static class IdentityEndpoints
         PasswordHasher<User> hasher,
         CancellationToken ct)
     {
+        using var bypass = TenantBypass.Enable();
         var tenant = await db.Tenants.IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Code == request.TenantCode, ct);
         if (tenant is null)
@@ -93,6 +94,7 @@ public static class IdentityEndpoints
         TokenService tokens,
         CancellationToken ct)
     {
+        using var bypass = TenantBypass.Enable();
         var hash = TokenService.Hash(request.RefreshToken);
         var stored = await db.RefreshTokens.IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
@@ -135,6 +137,7 @@ public static class IdentityEndpoints
         AppDbContext db,
         CancellationToken ct)
     {
+        using var bypass = TenantBypass.Enable();
         var hash = TokenService.Hash(request.RefreshToken);
         var stored = await db.RefreshTokens.IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
@@ -189,7 +192,6 @@ public static class IdentityEndpoints
             DefaultLanguage = language
         };
         db.Tenants.Add(created);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Tenant", created.Id, "create", null, new { created.Code, created.Name }, ct);
         return Results.Created($"/api/v1/tenants/{created.Id}",
             new { created.Id, created.Code, created.Name, created.DefaultLanguage });
@@ -268,7 +270,6 @@ public static class IdentityEndpoints
         };
         user.PasswordHash = hasher.HashPassword(user, request.Password);
         db.Users.Add(user);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "User", user.Id, "create", null,
             new { user.Email, user.Role, user.Name, user.EmployeeId }, ct);
         return Results.Created($"/api/v1/users/{user.Id}", UserDto(user));
@@ -335,7 +336,6 @@ public static class IdentityEndpoints
         if (request.Role is not null) user.Role = request.Role;
         if (request.EmployeeId is not null) user.EmployeeId = nextEmployeeId;
         if (request.IsActive is not null) user.IsActive = request.IsActive.Value;
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "User", user.Id, "update", before,
             new { user.Name, user.Role, user.EmployeeId, user.IsActive }, ct);
         return Results.Ok(UserDto(user));
@@ -365,7 +365,6 @@ public static class IdentityEndpoints
         }
 
         user.IsActive = false;
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "User", user.Id, "deactivate", new { user.IsActive }, new { IsActive = false }, ct);
         return Results.NoContent();
     }

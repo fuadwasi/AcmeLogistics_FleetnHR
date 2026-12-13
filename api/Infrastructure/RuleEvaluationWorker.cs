@@ -28,6 +28,7 @@ public sealed class RuleEvaluationWorker(
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
+        using var bypass = TenantBypass.Enable();
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
@@ -38,6 +39,24 @@ public sealed class RuleEvaluationWorker(
 
         var issued = 0;
         foreach (var rule in rules)
+        {
+            try
+            {
+                issued += await EvaluateRuleAsync(db, rule, today, ct);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Rule {RuleId} could not be evaluated.", rule.Id);
+            }
+        }
+
+        return issued;
+    }
+
+    private static async Task<int> EvaluateRuleAsync(
+        AppDbContext db, LetterRule rule, DateOnly today, CancellationToken ct)
+    {
+        var issued = 0;
         {
             var run = await db.RuleEvaluationRuns.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(r => r.TenantId == rule.TenantId && r.RuleId == rule.Id, ct);

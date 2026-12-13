@@ -144,7 +144,7 @@ public sealed class HrRemediationTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
-    public async Task RuleRun_WhenTemplatePlaceholderUnknown_Returns409()
+    public async Task RulePublish_WhenTemplatePlaceholderUnknown_IsRefused()
     {
         var hr = await ClientFor("hr@acme.example", "Hr@12345");
         var fleet = await ClientFor("fleet@acme.example", "Fleet@12345");
@@ -187,6 +187,67 @@ public sealed class HrRemediationTests(ApiFactory factory) : IClassFixture<ApiFa
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.True(await db.Drivers.IgnoreQueryFilters().AnyAsync(d => d.Id == driverId));
         Assert.True(today > DateOnly.MinValue);
+    }
+
+    [Fact]
+    public async Task RuleRun_WhenTemplatePlaceholderUnknown_Returns409()
+    {
+        var hr = await ClientFor("hr@acme.example", "Hr@12345");
+        var fleet = await ClientFor("fleet@acme.example", "Fleet@12345");
+        var driverId = await CreateDriver(fleet);
+        var today = DhakaClock.TodayDhaka;
+        var code = await UniqueTemplate(hr);
+
+        var rule = await hr.PostAsJsonAsync("/api/v1/rules", new
+        {
+            name = $"Render fail {Guid.NewGuid():N}"[..25],
+            eventType = "licence_expiry",
+            documentType = "licence",
+            direction = "before",
+            offsetDays = 3,
+            coolDownDays = 30,
+            templateCode = code,
+            recipientRoles = "driver"
+        });
+        var ruleBody = await rule.Content.ReadFromJsonAsync<JsonElement>();
+        var ruleId = ruleBody.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await hr.PostAsync($"/api/v1/rules/{ruleId}/publish", null)).StatusCode);
+
+        await fleet.PostAsJsonAsync("/api/v1/documents", new
+        {
+            driverId,
+            documentType = "licence",
+            number = $"LIC-{Guid.NewGuid():N}"[..16],
+            issueDate = today.AddYears(-1).ToString("yyyy-MM-dd"),
+            expiryDate = today.AddDays(3).ToString("yyyy-MM-dd")
+        });
+
+        var bad = await hr.PostAsJsonAsync("/api/v1/templates", new
+        {
+            code,
+            language = "en",
+            subjectTemplate = "Changed after publish",
+            bodyTemplate = "Dear {{DriverName}}, {{Bogus}}"
+        });
+        var badBody = await bad.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(HttpStatusCode.Created, bad.StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await hr.PostAsync($"/api/v1/templates/{badBody.GetProperty("id").GetGuid()}/approve", null)).StatusCode);
+
+        var run = await hr.PostAsJsonAsync($"/api/v1/rules/{ruleId}/run", new
+        {
+            from = today.ToString("yyyy-MM-dd"),
+            to = today.ToString("yyyy-MM-dd")
+        });
+
+        Assert.Equal(HttpStatusCode.Conflict, run.StatusCode);
+        var problem = await run.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("TEMPLATE_RENDER_FAILED", problem.GetProperty("code").GetString());
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.Letters.IgnoreQueryFilters()
+            .AnyAsync(l => l.DriverId == driverId && l.RuleId == ruleId));
     }
 
     [Fact]
@@ -421,6 +482,205 @@ public sealed class HrRemediationTests(ApiFactory factory) : IClassFixture<ApiFa
         var anyLetters = await db.Letters.IgnoreQueryFilters()
             .CountAsync(l => l.DriverId == driverId);
         Assert.True(count == 1, $"status={status} marker={marker} driverLetters={anyLetters} rule={ruleId}");
+    }
+
+    [Fact]
+    public async Task TripStart_WhenRefusedAndRetried_ReturnsSameProblemBody()
+    {
+        var fleet = await ClientFor("fleet@acme.example", "Fleet@12345");
+        var company = await ClientFor("company@acme.example", "Company@12345");
+        var driverId = await CreateDriver(fleet);
+        var today = DhakaClock.TodayDhaka;
+
+        await fleet.PostAsJsonAsync("/api/v1/documents", new
+        {
+            driverId,
+            documentType = "licence",
+            number = $"LIC-{Guid.NewGuid():N}"[..16],
+            issueDate = today.AddYears(-1).ToString("yyyy-MM-dd"),
+            expiryDate = today.AddDays(60).ToString("yyyy-MM-dd")
+        });
+
+        string driverEmail;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            driverEmail = await db.Drivers.IgnoreQueryFilters()
+                .Where(d => d.Id == driverId)
+                .Select(d => d.Email)
+                .FirstAsync();
+        }
+
+        var user = await company.PostAsJsonAsync("/api/v1/users", new
+        {
+            name = "Mobile Refusal Driver",
+            email = driverEmail,
+            role = "driver",
+            password = "Test@12345"
+        });
+        Assert.Equal(HttpStatusCode.Created, user.StatusCode);
+
+        var options = await fleet.GetFromJsonAsync<JsonElement>("/api/v1/dispatch/options");
+        var vehicleId = options.GetProperty("vehicles").EnumerateArray()
+            .First(v => v.GetProperty("eligible").GetBoolean())
+            .GetProperty("id").GetGuid();
+
+        var start = DateTime.UtcNow.AddHours(4);
+        var trip = await fleet.PostAsJsonAsync("/api/v1/trips", new
+        {
+            reference = $"TRIP-IDEM-{Guid.NewGuid():N}"[..18].ToUpperInvariant(),
+            origin = "Dhaka Depot",
+            destination = "Chattogram",
+            plannedStartUtc = start,
+            plannedEndUtc = start.AddHours(2)
+        });
+        var tripId = (await trip.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var assignment = await fleet.PostAsJsonAsync("/api/v1/assignments", new
+        {
+            tripId,
+            driverId,
+            vehicleId
+        });
+        Assert.Equal(HttpStatusCode.Created, assignment.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var licence = await db.Documents.IgnoreQueryFilters()
+                .Where(d => d.DriverId == driverId && d.DocumentType == "licence" && d.IsActive)
+                .FirstAsync();
+            licence.IssueDate = today.AddDays(-5);
+            licence.ExpiryDate = today.AddDays(-1);
+            await db.SaveChangesAsync();
+        }
+
+        var mobile = factory.CreateClient();
+        var login = await mobile.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            tenantCode = "ACME",
+            email = driverEmail,
+            password = "Test@12345"
+        });
+        login.EnsureSuccessStatusCode();
+        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken;
+        mobile.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        mobile.DefaultRequestHeaders.Add("Idempotency-Key", "refusal-body-0001");
+
+        var first = await mobile.PostAsJsonAsync($"/api/mobile/v1/trips/{tripId}/start", new { });
+        var firstBody = await first.Content.ReadAsStringAsync();
+        var second = await mobile.PostAsJsonAsync($"/api/mobile/v1/trips/{tripId}/start", new { });
+        var secondBody = await second.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.Conflict, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal(firstBody, secondBody);
+        Assert.Contains("DOCUMENT_EXPIRED", firstBody);
+    }
+
+    [Fact]
+    public async Task Tenancy_WhenSessionContextMissing_ReturnsNoRows()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var tenantId = await db.Tenants.Select(t => t.Id).FirstAsync();
+
+        await db.Database.ExecuteSqlRawAsync(
+            "IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'rls_probe') " +
+            "CREATE USER rls_probe WITHOUT LOGIN;");
+        await db.Database.ExecuteSqlRawAsync("GRANT SELECT ON dbo.Users TO rls_probe;");
+
+        var connection = db.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+        {
+            await connection.OpenAsync();
+        }
+
+        await Execute(connection,
+            "EXEC sp_set_session_context @key=N'TenantId', @value=NULL; " +
+            "EXEC sp_set_session_context @key=N'TenantBypass', @value=NULL;");
+
+        var withoutContext = await CountAsProbe(connection);
+
+        await Execute(connection,
+            $"EXEC sp_set_session_context @key=N'TenantId', @value='{tenantId}';");
+        var withContext = await CountAsProbe(connection);
+
+        Assert.Equal(0, withoutContext);
+        Assert.True(withContext > 0);
+    }
+
+    private static async Task Execute(System.Data.Common.DbConnection connection, string sql)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<int> CountAsProbe(System.Data.Common.DbConnection connection)
+    {
+        await Execute(connection, "EXECUTE AS USER = 'rls_probe';");
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM dbo.Users;";
+            var value = await command.ExecuteScalarAsync();
+            return Convert.ToInt32(value);
+        }
+        finally
+        {
+            await Execute(connection, "REVERT;");
+        }
+    }
+
+    [Fact]
+    public async Task Audit_WhenBusinessChangeFails_IsNotWritten()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var tenant = await db.Tenants.IgnoreQueryFilters().FirstAsync();
+        var before = await db.AuditEntries.IgnoreQueryFilters().CountAsync();
+
+        var letter = new Letter
+        {
+            TenantId = tenant.Id,
+            DriverId = Guid.NewGuid(),
+            RuleId = Guid.NewGuid(),
+            RuleKey = Guid.NewGuid(),
+            EventType = RuleEvents.LicenceExpiry,
+            SubjectReference = $"atomic:{Guid.NewGuid():N}",
+            Language = "en",
+            Subject = "Atomicity",
+            Body = "Atomicity",
+            Status = LetterStatuses.Queued
+        };
+        db.Letters.Add(letter);
+        db.OutboxMessages.Add(new OutboxMessage
+        {
+            TenantId = tenant.Id,
+            LetterId = Guid.NewGuid(),
+            RecipientRole = "driver",
+            RecipientEmail = "atomic@acme.example",
+            Subject = "Atomicity",
+            Body = "Atomicity",
+            Status = "pending"
+        });
+        db.AuditEntries.Add(new AuditEntry
+        {
+            TenantId = tenant.Id,
+            Entity = "Atomicity",
+            EntityId = Guid.NewGuid(),
+            Action = "test",
+            OccurredUtc = DateTime.UtcNow
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+
+        using var verifyScope = factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(before, await verifyDb.AuditEntries.IgnoreQueryFilters().CountAsync());
+        Assert.False(await verifyDb.AuditEntries.IgnoreQueryFilters().AnyAsync(a => a.Entity == "Atomicity"));
+        Assert.False(await verifyDb.Letters.IgnoreQueryFilters().AnyAsync(l => l.Id == letter.Id));
     }
 
     [Fact]

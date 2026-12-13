@@ -74,7 +74,6 @@ public static class RuleEndpoints
             IsApproved = false
         };
         db.LetterTemplates.Add(template);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "LetterTemplate", template.Id, "create", null,
             new { template.Code, template.Language, template.Version }, ct);
         return Results.Created($"/api/v1/templates/{template.Id}", new
@@ -95,7 +94,6 @@ public static class RuleEndpoints
         template.IsApproved = true;
         template.ApprovedAtUtc = DateTime.UtcNow;
         template.ApprovedByUserId = tenant.UserId;
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "LetterTemplate", template.Id, "approve", null,
             new { template.IsApproved }, ct);
         return Results.Ok(new { template.Id, template.Code, template.Language, template.Version, template.IsApproved });
@@ -151,7 +149,6 @@ public static class RuleEndpoints
             CreatedByUserId = tenant.UserId
         };
         db.LetterRules.Add(rule);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "LetterRule", rule.Id, "create", null,
             new { rule.Name, rule.EventType, rule.DocumentType, rule.TemplateCode }, ct);
         return Results.Created($"/api/v1/rules/{rule.Id}", RuleDto(rule));
@@ -185,7 +182,6 @@ public static class RuleEndpoints
         rule.CoolDownDays = request.CoolDownDays;
         rule.TemplateCode = request.TemplateCode;
         rule.RecipientRoles = request.RecipientRoles;
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "LetterRule", rule.Id, "update", before, RuleDto(rule), ct);
         return Results.Ok(RuleDto(rule));
     }
@@ -270,7 +266,6 @@ public static class RuleEndpoints
 
         rule.Status = RuleStatuses.Published;
         rule.PublishedAtUtc = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "LetterRule", rule.Id, "publish", null,
             new { rule.Version, rule.Status }, ct);
         return Results.Ok(RuleDto(rule));
@@ -303,7 +298,6 @@ public static class RuleEndpoints
         rule.DisableReason = reason;
         var keys = await db.LetterRuleConflictKeys.Where(k => k.RuleId == rule.Id).ToListAsync(ct);
         foreach (var key in keys) key.IsActive = false;
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "LetterRule", rule.Id, "disable", null,
             new { rule.Status, rule.DisabledAtUtc, rule.DisableReason }, ct);
         return Results.Ok(RuleDto(rule));
@@ -462,7 +456,6 @@ public static class RuleEndpoints
         };
 
         db.LetterRules.Add(draft);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "LetterRule", draft.Id, "new-version", null,
             new { draft.RuleKey, draft.Version }, ct);
         return Results.Created($"/api/v1/rules/{draft.Id}", RuleDto(draft));
@@ -523,7 +516,6 @@ public static class RuleEndpoints
             CreatedByUserId = tenant.UserId
         };
         db.WarningEpisodes.Add(episode);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "WarningEpisode", episode.Id, "create", null,
             new { episode.DriverId, episode.Reason }, ct);
         return Results.Created($"/api/v1/warnings/{episode.Id}", new
@@ -603,7 +595,6 @@ public static class RuleEndpoints
             message.LastError = null;
         }
 
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Letter", letter.Id, "resend", null,
             new { request.Reason, outbox = outbox.Count }, ct);
         return Results.Accepted($"/api/v1/letters/{id}", new { letter.Id, queued = outbox.Count });

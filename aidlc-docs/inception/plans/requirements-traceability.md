@@ -22,13 +22,13 @@ named test. A requirement is only done when its test exists and passes.
 | FR-HR-27 local mail sink | D-09 | US-46 | QA-182 | compose config | Implemented (Mailpit service) |
 | FR-HR-28 configurable outbox attempts | D-09 | US-46 | QA-183 | `Outbox_WhenMaxAttemptsConfigured_UsesIt` | Config read; direct dispatcher test covers the limit |
 | FR-Q-01 assignment refusal test | Brief 01 | US-48 | QA-184 | `Assignment_WhenPlannedStartAfterExpiry_IsRefused` | Implemented |
-| FR-Q-02 template refusal 409 | Brief 06 | US-47 | QA-185 | `RuleRun_WhenTemplatePlaceholderUnknown_Returns409` | Publish refuses bad placeholders; render catch returns 409 |
-| FR-Q-03 audit in the same transaction | R-AUD-02 | US-48 | QA-186 | `Audit_WhenBusinessChangeFails_IsNotWritten` | Open |
-| FR-Q-04 refusal replay body | D-06 | US-48 | QA-187 | `TripStart_WhenRefusedAndRetried_ReturnsSameProblemBody` | Open |
-| FR-Q-05 row-level security | FR-TEN-02 | US-48 | QA-188 | `Tenancy_WhenSessionContextMissing_ReturnsNoRows` | Open |
-| FR-Q-06 console coverage 65 percent | Action plan 10.5 | US-48 | QA-189 | coverage report | Open |
+| FR-Q-02 template refusal 409 | Brief 06 | US-47 | QA-185 | `RulePublish_WhenTemplatePlaceholderUnknown_IsRefused`, `RuleRun_WhenTemplatePlaceholderUnknown_Returns409` | Implemented; runtime 409 and no letter |
+| FR-Q-03 audit in the same transaction | R-AUD-02 | US-48 | QA-186 | `Audit_WhenBusinessChangeFails_IsNotWritten` | Implemented; one SaveChanges per change, atomicity test passes |
+| FR-Q-04 refusal replay body | D-06 | US-48 | QA-187 | `TripStart_WhenRefusedAndRetried_ReturnsSameProblemBody` | Implemented; exact problem JSON stored and replayed |
+| FR-Q-05 row-level security | FR-TEN-02 | US-48 | QA-188 | `Tenancy_WhenSessionContextMissing_ReturnsNoRows` | Implemented; policy on 17 tables, session-context interceptor, bypass for startup and workers |
+| FR-Q-06 console coverage 65 percent | Action plan 10.5 | US-48 | QA-189 | coverage report | Implemented; 81.13 percent lines, 39 Angular tests |
 | FR-Q-07 no angle brackets | Action plan 6.2 | US-48 | QA-190 | docs audit | Implemented |
-| FR-Q-08 seed password handling | Never commit a password | US-48 | - | - | Open; demo passwords documented |
+| FR-Q-08 seed password handling | Never commit a password | US-48 | - | - | Accepted risk: fixed demo accounts are required for assessment; documented as demo-only and rotated in production |
 
 ## The gate
 

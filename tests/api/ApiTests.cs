@@ -19,14 +19,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         var databaseName = $"AcmeTests_{Guid.NewGuid():N}";
         var connection = $"Server=(localdb)\\MSSQLLocalDB;Database={databaseName};Trusted_Connection=True;TrustServerCertificate=True";
         builder.UseEnvironment("Testing");
+        // Tests read across tenants through normal scopes; the RLS test clears
+        // the session context explicitly to verify the policy.
+        builder.UseSetting("RLS:BypassAll", "true");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<DbContextOptions>();
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
             services.RemoveAll<AppDbContext>();
-            services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(connection));
+            services.AddScoped<TenantSessionInterceptor>();
+            services.AddDbContext<AppDbContext>((provider, options) =>
+                options
+                    .UseSqlServer(connection)
+                    .AddInterceptors(provider.GetRequiredService<TenantSessionInterceptor>()));
         });
     }
 }

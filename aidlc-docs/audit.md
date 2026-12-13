@@ -383,3 +383,15 @@
 **Context**: "The document-generation pipeline was sound; the missing piece was requirement-to-test traceability, now recorded and gated. RLS, console coverage, transactional audit and idempotent refusal replay remain open and tracked."
 
 ---
+
+## CONSTRUCTION - Matrix closure: tenancy, audit, idempotency and coverage
+
+**Timestamp**: 2026-12-14T04:35:00Z
+
+**User Input**: "Continue working toward the active goal ... the assistant's own final matrix leaves FR-Q-03 ... FR-Q-08 and the Q-08 render-failure path marked open."
+
+**AI Response**: "Closed the remaining matrix rows. Audit rows now share the business SaveChanges (22 redundant saves removed, issuance defers persistence, atomicity test proves a failed change writes no audit). Mobile idempotent refusals store and replay the exact problem JSON. Added SQL Server row-level security: a schema-bound predicate over SESSION_CONTEXT with a bypass for startup and background workers, a connection interceptor that clears and sets the context, an auth bypass for login/refresh/logout, and a test that impersonates a restricted user and sees zero rows without context. The evaluator now isolates a failing rule so one bad template cannot stop the others, and a runtime 409 TEMPLATE_RENDER_FAILED test covers a template changed after publish. Added a 39-test Angular page suite raising console line coverage from 34.18 to 81.13 percent. Seed passwords remain a documented, accepted demo-only risk. 88 API, 20 unit, 39 Angular and 23 Playwright tests pass; lint clean."
+
+**Context**: "Every row in the traceability matrix is now implemented with a test, or accepted with a written reason. Deployment and live verification follow."
+
+---

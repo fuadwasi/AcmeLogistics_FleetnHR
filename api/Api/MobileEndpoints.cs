@@ -198,10 +198,12 @@ public static class MobileEndpoints
             if (!decision.IsEligible)
             {
                 var failing = decision.Documents.FirstOrDefault(d => d.Status is "expired" or "missing" or "invalid");
-                return await StoreAndReturn(
+                return await StoreAndReturnProblem(
                     db, tenant, idempotencyKey, hash, request,
                     409,
-                    ApiProblems.Conflict("DOCUMENT_EXPIRED", "A document is not valid in Dhaka.", new { document = failing }),
+                    "DOCUMENT_EXPIRED",
+                    "A document is not valid in Dhaka.",
+                    new { document = failing },
                     ct);
             }
 
@@ -214,7 +216,6 @@ public static class MobileEndpoints
             trip.CompletedAtUtc = DateTime.UtcNow;
         }
 
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Trip", trip.Id, start ? "start" : "complete", null, TripState(trip), ct);
         return await StoreAndReturn(db, tenant, idempotencyKey, hash, request, 200, TripState(trip), ct);
     }
@@ -246,22 +247,30 @@ public static class MobileEndpoints
         return Results.Content(json, "application/json", System.Text.Encoding.UTF8, status);
     }
 
-    private static async Task<IResult> StoreAndReturn(
+    private static async Task<IResult> StoreAndReturnProblem(
         AppDbContext db,
         ITenantContext tenant,
         string key,
         string hash,
         HttpRequest request,
         int status,
-        IResult result,
+        string code,
+        string detail,
+        object? details,
         CancellationToken ct)
     {
-        // A refusal is stored as a stable response so a retry sees the same answer.
-        var json = JsonSerializer.Serialize(new
-        {
-            code = status == 409 ? "DOCUMENT_EXPIRED" : "REFUSED",
-            status
-        });
+        var json = JsonSerializer.Serialize(
+            new
+            {
+                type = "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                title = code,
+                status,
+                detail,
+                code,
+                details
+            },
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
         db.IdempotencyRecords.Add(new IdempotencyRecord
         {
             TenantId = tenant.TenantId,
@@ -275,7 +284,7 @@ public static class MobileEndpoints
             ExpiresAtUtc = DateTime.UtcNow.AddHours(24)
         });
         await db.SaveChangesAsync(ct);
-        return result;
+        return Results.Content(json, "application/problem+json", System.Text.Encoding.UTF8, status);
     }
 
     private static async Task<IResult> MyLetters(

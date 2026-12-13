@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Acme.Api.Application;
 using Acme.Api.Domain;
+using Microsoft.EntityFrameworkCore;
 using Acme.Api.Infrastructure;
 using Microsoft.AspNetCore.Http.HttpResults;
 

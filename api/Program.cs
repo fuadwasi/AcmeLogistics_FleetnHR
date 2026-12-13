@@ -12,9 +12,12 @@ var builder = WebApplication.CreateBuilder(args);
 var connection = builder.Configuration.GetConnectionString("Default")
     ?? "Server=localhost,1433;Database=AcmeLogistics;User Id=sa;Password=ChangeMe_StrongPassword_123!;TrustServerCertificate=True;Encrypt=False";
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connection, sql =>
-        sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
+builder.Services.AddScoped<TenantSessionInterceptor>();
+builder.Services.AddDbContext<AppDbContext>((services, options) =>
+    options
+        .UseSqlServer(connection, sql =>
+            sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName))
+        .AddInterceptors(services.GetRequiredService<TenantSessionInterceptor>()));
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
@@ -114,6 +117,7 @@ app.MapGet("/health/ready", async (AppDbContext db) =>
 app.MapApiEndpoints();
 
 using (var scope = app.Services.CreateScope())
+using (TenantBypass.Enable())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     if (db.Database.IsRelational())

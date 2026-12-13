@@ -205,7 +205,6 @@ public static class LetterIssuance
             issued++;
         }
 
-        await db.SaveChangesAsync(ct);
         return (issued, suppressed);
     }
 
@@ -267,7 +266,6 @@ public static class LetterIssuance
             issued++;
         }
 
-        await db.SaveChangesAsync(ct);
         return issued;
     }
 

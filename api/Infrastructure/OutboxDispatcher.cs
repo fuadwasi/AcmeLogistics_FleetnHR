@@ -115,6 +115,7 @@ public sealed class OutboxBackgroundService(
         {
             try
             {
+                using var bypass = TenantBypass.Enable();
                 using var scope = scopeFactory.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var sender = scope.ServiceProvider.GetRequiredService<IEmailSender>();

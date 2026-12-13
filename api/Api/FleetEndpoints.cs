@@ -79,7 +79,6 @@ public static class FleetEndpoints
             IsActive = request.IsActive ?? true
         };
         db.Vehicles.Add(vehicle);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Vehicle", vehicle.Id, "create", null,
             new { vehicle.Registration, vehicle.Make, vehicle.Model, vehicle.Year }, ct);
         return Results.Created($"/api/v1/vehicles/{vehicle.Id}", VehicleDto(vehicle));
@@ -111,7 +110,6 @@ public static class FleetEndpoints
         vehicle.Model = request.Model;
         vehicle.Year = request.Year;
         vehicle.IsActive = request.IsActive ?? vehicle.IsActive;
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Vehicle", vehicle.Id, "update", before, VehicleDto(vehicle), ct);
         return Results.Ok(VehicleDto(vehicle));
     }
@@ -167,7 +165,6 @@ public static class FleetEndpoints
             IsActive = request.IsActive ?? true
         };
         db.Drivers.Add(driver);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Driver", driver.Id, "create", null,
             new { driver.Code, driver.NameEn, driver.NameBn, driver.PreferredLanguage }, ct);
         return Results.Created($"/api/v1/drivers/{driver.Id}", DriverDto(driver, null));
@@ -214,7 +211,6 @@ public static class FleetEndpoints
         driver.LicenceNumber = request.LicenceNumber;
         driver.PreferredLanguage = request.PreferredLanguage;
         driver.IsActive = request.IsActive ?? driver.IsActive;
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Driver", driver.Id, "update", before, DriverDto(driver, null), ct);
         return Results.Ok(DriverDto(driver, null));
     }
@@ -401,7 +397,6 @@ public static class FleetEndpoints
         }
 
         db.Documents.Add(document);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Document", document.Id, "create", null,
             new { document.DocumentType, document.Number, document.IssueDate, document.ExpiryDate, document.FileName }, ct);
         return Results.Created($"/api/v1/documents/{document.Id}",
@@ -500,7 +495,6 @@ public static class FleetEndpoints
         };
         trip.Status = TripStatuses.Assigned;
         db.Assignments.Add(assignment);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Assignment", assignment.Id, "create", null,
             new { assignment.TripId, assignment.DriverId, assignment.VehicleId }, ct);
         return Results.Created($"/api/v1/assignments/{assignment.Id}", new
@@ -529,7 +523,6 @@ public static class FleetEndpoints
         assignment.CancelledAtUtc = DateTime.UtcNow;
         var trip = await db.Trips.FirstOrDefaultAsync(t => t.Id == assignment.TripId, ct);
         if (trip is not null && trip.Status == TripStatuses.Assigned) trip.Status = TripStatuses.Planned;
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Assignment", assignment.Id, "cancel", null,
             new { assignment.Status, assignment.CancelledAtUtc }, ct);
         return Results.NoContent();
@@ -580,7 +573,6 @@ public static class FleetEndpoints
         };
 
         db.Trips.Add(trip);
-        await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Trip", trip.Id, "create", null,
             new { trip.Reference, trip.Origin, trip.Destination, trip.PlannedStartUtc, trip.PlannedEndUtc }, ct);
         return Results.Created($"/api/v1/trips/{trip.Id}", TripDto(trip));

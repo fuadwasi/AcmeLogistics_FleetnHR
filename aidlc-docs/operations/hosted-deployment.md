@@ -121,6 +121,16 @@ Redeploy used the same native layout: `/opt/acme-logistics` was replaced and
 through a headless browser against the public URL (41 checks across
 `e2e/live-check*.mjs`) plus API status probes.
 
+## 7a. Tenancy enforcement
+
+The API sets the tenant on each SQL connection through `sp_set_session_context`,
+and a SQL Server security policy filters 17 tenant tables by that value. Startup
+migration and seeding, the outbox worker and the rule evaluator run under an
+explicit bypass; login, refresh and logout run under a scoped bypass because they
+must find a user before a tenant is known. A restricted database user without the
+session context sees no tenant rows, which is asserted by
+`Tenancy_WhenSessionContextMissing_ReturnsNoRows`.
+
 ## 8. Known limitations
 
 1. Single host, no TLS termination inside the app, no load balancer.

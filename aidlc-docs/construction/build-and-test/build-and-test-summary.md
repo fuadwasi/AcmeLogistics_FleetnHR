@@ -15,7 +15,7 @@ the selection is printed on every run and recorded as a deviation below.
 | `dotnet build` | 0 errors |
 | Unit tests | 20 passed, 0 failed |
 | API tests | 71 passed, 0 failed |
-| Angular unit tests | 12 passed, 0 failed |
+| Angular unit tests | 39 passed, 0 failed |
 | Access-control API tests | 22 of the 62 above |
 | Playwright UI tests | 14 passed, 0 failed |
 | API line coverage | 80.59 percent |
@@ -45,7 +45,7 @@ Test Files 3 passed, Tests 12 passed - Angular
 14 passed - Playwright
 
 API line coverage: 80.59%
-Console coverage: 100% statements, 100% branches, 100% functions, 100% lines
+Console line coverage: 81.13 percent (39 tests)
 
 health/live:  {"status":"live"}
 health/ready: {"status":"ready"}
