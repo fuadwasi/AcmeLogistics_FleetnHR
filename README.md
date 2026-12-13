@@ -73,6 +73,11 @@ dry run and letters, and a driver is pointed at the mobile application. Guests
 and forbidden deep links are redirected, and every API call is authorised
 server-side, not just hidden in the interface.
 
+Dispatch supports creating a trip, viewing its details in a popup (assignment,
+driver, vehicle and the eligibility snapshot captured at assignment) and
+assigning only drivers and vehicles whose documents are valid in Dhaka; the
+ineligible ones are hidden and counted. Times are shown in Dhaka time.
+
 Companies, users, drivers and vehicles are created and edited from modal forms.
 Each user has a company-scoped employee ID, shown and searchable in the user
 list; drivers use their driver code as their employee ID. Fleet documents accept

@@ -335,3 +335,15 @@
 **Context**: "Attachment viewing works for the reported document; the file endpoint and tenant policy were unchanged."
 
 ---
+
+## CONSTRUCTION - Trip creation, trip details and eligible assignment lists
+
+**Timestamp**: 2026-12-14T02:50:00Z
+
+**User Input**: "there should be trip details showed some where. may be it can be shown on a popup. how can a trip be created? i can't see any place to create that can you please check and fix. also when assign trip to any driver, if the licese of the driver is not valid the error show after clicking assign. may be we should not show those driver on the assign select list."
+
+**AI Response**: "Added POST /api/v1/trips with reference and Dhaka planned start/end, and a New trip modal on Dispatch. Added GET /api/v1/trips/{id} and a Details popup that shows status, Dhaka times, the assignment with driver and vehicle, and the stored eligibility snapshot. Added GET /api/v1/dispatch/options which evaluates each active driver's licence and each vehicle's registration and insurance; the assign pickers now list only eligible records and state how many were hidden (36 drivers, 16 vehicles in the seeded data). The assignment endpoint still returns 409 as the authority. Trips are listed newest planned start first, and times are rendered in Asia/Dhaka. Added 7 API tests and 3 Playwright tests; 12 live checks on the hosted site pass."
+
+**Context**: "Trip creation, detail viewing and assignment filtering are deployed and verified; the live failures seen during testing were test timing, not application faults, and the persisted assignment was confirmed through the API."
+
+---

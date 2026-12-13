@@ -52,6 +52,116 @@ async function mockApi(page: Page, options: { rejectLogin?: boolean } = {}) {
       return;
     }
 
+    if (path === '/api/v1/dispatch/options') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          drivers: [
+            {
+              id: 'driver-ok',
+              nameEn: 'Eligible Driver',
+              nameBn: '????? ????????',
+              code: 'D-OK',
+              licenceStatus: 'valid',
+              eligible: true,
+              reason: null,
+            },
+            {
+              id: 'driver-bad',
+              nameEn: 'Expired Driver',
+              nameBn: '??????????????',
+              code: 'D-BAD',
+              licenceStatus: 'expired',
+              eligible: false,
+              reason: 'Licence expired',
+            },
+          ],
+          vehicles: [
+            {
+              id: 'vehicle-1',
+              registration: 'DHAKA-TEST-1',
+              registrationStatus: 'valid',
+              insuranceStatus: 'valid',
+              eligible: true,
+              reason: null,
+            },
+          ],
+          driversHidden: 1,
+          vehiclesHidden: 0,
+        }),
+      });
+      return;
+    }
+
+    if (path === '/api/v1/trips' && request.method() === 'POST') {
+      const payload = request.postDataJSON() as Record<string, unknown>;
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'trip-new', status: 'planned', ...payload }),
+      });
+      return;
+    }
+
+    if (path === '/api/v1/trips') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              id: 'trip-1',
+              reference: 'TRIP-TEST-01',
+              status: 'planned',
+              plannedStartUtc: '2026-12-15T04:00:00Z',
+              plannedEndUtc: '2026-12-15T06:00:00Z',
+              startedAtUtc: null,
+              completedAtUtc: null,
+            },
+          ],
+          page: 1,
+          pageSize: 50,
+          total: 1,
+        }),
+      });
+      return;
+    }
+
+    if (path.startsWith('/api/v1/trips/') && request.method() === 'GET') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'trip-1',
+          reference: 'TRIP-TEST-01',
+          status: 'assigned',
+          plannedStartUtc: '2026-12-15T04:00:00Z',
+          plannedEndUtc: '2026-12-15T06:00:00Z',
+          startedAtUtc: null,
+          completedAtUtc: null,
+          assignment: {
+            id: 'assignment-1',
+            status: 'active',
+            checkedAtUtc: '2026-12-15T04:00:00Z',
+            driverId: 'driver-ok',
+            driverName: 'Eligible Driver',
+            driverCode: 'D-OK',
+            vehicleId: 'vehicle-1',
+            vehicleRegistration: 'DHAKA-TEST-1',
+            eligibility: {
+              isEligible: true,
+              checkedAtDhaka: '2026-12-15',
+              documents: [
+                { type: 'licence', status: 'valid', expiryDate: '2027-01-01', reason: null },
+              ],
+            },
+          },
+        }),
+      });
+      return;
+    }
+
     if (path === '/api/v1/documents/doc-1/file') {
       await route.fulfill({
         status: 200,
@@ -409,4 +519,55 @@ test('document attachment renders in the viewer without a sanitizer error', asyn
   await expect(frame).toBeVisible();
   await expect(frame).toHaveAttribute('src', /^blob:/);
   expect(pageErrors).toEqual([]);
+});
+
+test('dispatch hides drivers with an invalid licence', async ({ page }) => {
+  await mockApi(page);
+  await signIn(page, 'fleet@acme.example');
+  await page.goto('/dispatch');
+  await page.waitForSelector(
+    '[data-testid="assignments-table"], [data-testid="no-eligible"], .empty',
+  );
+
+  const driverOptions = await page
+    .locator('[data-testid="driver-select"] option')
+    .allTextContents();
+  expect(driverOptions.length).toBe(2);
+  expect(driverOptions.join(' ')).toContain('Eligible Driver');
+  expect(driverOptions.join(' ')).not.toContain('Expired Driver');
+  await expect(page.getByText('1 driver(s) and 0 vehicle(s)')).toBeVisible();
+});
+
+test('fleet manager creates a trip from the modal', async ({ page }) => {
+  let posted: Record<string, unknown> | null = null;
+  await mockApi(page);
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/v1/trips') && request.method() === 'POST') {
+      posted = request.postDataJSON() as Record<string, unknown>;
+    }
+  });
+
+  await signIn(page, 'fleet@acme.example');
+  await page.goto('/dispatch');
+  await page.locator('[data-testid="new-trip"]').click();
+  await expect(page.locator('[data-testid="trip-form"]')).toBeVisible();
+  await page.locator('[data-testid="save-trip"]').click();
+
+  await expect(page.locator('[data-testid="dispatch-notice"]')).toContainText('created');
+  expect(posted).not.toBeNull();
+  expect(String(posted!.reference)).toContain('TRIP-');
+});
+
+test('trip details open in a popup', async ({ page }) => {
+  await mockApi(page);
+  await signIn(page, 'fleet@acme.example');
+  await page.goto('/dispatch');
+  await page.waitForSelector('[data-testid="trips-table"]');
+  await page.locator('[data-testid="trip-details"]').first().click();
+
+  const detail = page.locator('[data-testid="trip-detail"]');
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText('Eligible Driver');
+  await expect(detail).toContainText('DHAKA-TEST-1');
+  await expect(detail).toContainText('assigned');
 });

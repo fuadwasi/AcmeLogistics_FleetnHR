@@ -190,3 +190,41 @@ export function describeError(error: unknown): string {
 export function asDateOnly(value: string): string {
   return value.slice(0, 10);
 }
+
+const dhakaZone = 'Asia/Dhaka';
+
+export function dhakaDateTime(value: string | null | undefined): string {
+  if (!value) {
+    return '?';
+  }
+
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: dhakaZone,
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value));
+}
+
+export function dhakaInputToUtc(value: string): string {
+  if (!value) {
+    return '';
+  }
+
+  const withSeconds = value.length === 16 ? `${value}:00` : value;
+  return new Date(`${withSeconds}+06:00`).toISOString();
+}
+
+export function dhakaForInput(value: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: dhakaZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date(value));
+
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+  return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+}

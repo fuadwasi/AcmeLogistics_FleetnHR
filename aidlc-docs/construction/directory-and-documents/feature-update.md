@@ -44,6 +44,19 @@ to exactly one client company, and the company is the tenancy boundary. A fleet
 or depot dimension would be a new entity with its own tables, assignment rules
 and tests; it is deliberately out of scope for this assessment.
 
+## 1a. Trips and assignment filtering (2026-12-14)
+
+| Request | Change |
+|---|---|
+| Create a trip | `POST /api/v1/trips` takes a reference and planned start/end; the Dispatch screen has a New trip modal with Dhaka date-times and a generated reference |
+| Show trip details | `GET /api/v1/trips/{id}` returns the trip, its latest assignment, driver and vehicle names and the stored eligibility snapshot; the Trips table has a Details popup |
+| Do not offer invalid drivers | `GET /api/v1/dispatch/options` evaluates every active driver's licence and every active vehicle's registration and insurance; the assign lists show only eligible ones and state how many were hidden |
+| Correct time display | Planned and checked times are rendered in Asia/Dhaka instead of the raw UTC value |
+| Ordering | Trips are listed newest planned start first so a new trip appears at the top |
+
+The assignment endpoint still re-checks eligibility and returns 409
+`DOCUMENT_EXPIRED`; the filtered list is a usability guard, not the authority.
+
 ## 2. Data model
 
 ```text
@@ -83,9 +96,9 @@ A Playwright regression test asserts the same behaviour with a mocked PDF.
 Local gates:
 
 ```text
-dotnet test   20 unit + 62 API passed (9 new directory/document tests)
+dotnet test   20 unit + 69 API passed (7 new trip tests)
 ng test       12 Angular tests passed
-playwright    13 access-control and form tests passed
+playwright    17 access-control, form and trip tests passed
 make lint     exit 0
 ```
 
@@ -104,5 +117,12 @@ company administrator still blocked from companies
 
 API tests cover duplicate employee IDs (409), employee ID updates, upload and
 byte-for-byte download, unsupported attachment type (422), company creation by a
-platform administrator and refusal for a company administrator, and a driver
-edit.
+platform administrator and refusal for a company administrator, a driver edit,
+trip creation, duplicate references, invalid date ranges, trip detail after
+assignment, and options hiding drivers with an expired licence and vehicles with
+an expired registration.
+
+Live checks on the hosted site (`e2e/live-check7.mjs`, 12/12): 36 drivers and 16
+vehicles hidden as ineligible, eligible-only pickers, trip creation, Dhaka time
+display, assignment, and the detail popup showing driver, vehicle and the
+eligibility snapshot.

@@ -500,6 +500,39 @@ paths:
       responses:
         '200':
           description: OK
+    post:
+      tags:
+      - FleetEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripCreateRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/trips/{id}:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/dispatch/options:
+    get:
+      tags:
+      - FleetEndpoints
+      responses:
+        '200':
+          description: OK
   /api/mobile/v1/me/day:
     get:
       tags:
@@ -1081,6 +1114,21 @@ components:
           type:
           - 'null'
           - string
+          format: date-time
+    TripCreateRequest:
+      required:
+      - reference
+      - plannedStartUtc
+      - plannedEndUtc
+      type: object
+      properties:
+        reference:
+          type: string
+        plannedStartUtc:
+          type: string
+          format: date-time
+        plannedEndUtc:
+          type: string
           format: date-time
     UserCreateRequest:
       required:

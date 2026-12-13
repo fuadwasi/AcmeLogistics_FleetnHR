@@ -35,6 +35,9 @@ public static class FleetEndpoints
         api.MapPost("/assignments", CreateAssignment).RequireAuthorization("FleetManager");
         api.MapDelete("/assignments/{id:guid}", CancelAssignment).RequireAuthorization("FleetManager");
         api.MapGet("/trips", ListTrips).RequireAuthorization("FleetManager");
+        api.MapPost("/trips", CreateTrip).RequireAuthorization("FleetManager");
+        api.MapGet("/trips/{id:guid}", GetTrip).RequireAuthorization("FleetManager");
+        api.MapGet("/dispatch/options", AssignmentOptions).RequireAuthorization("FleetManager");
     }
 
     private static async Task<IResult> ListVehicles(
@@ -532,13 +535,207 @@ public static class FleetEndpoints
         return Results.NoContent();
     }
 
+    private static async Task<IResult> CreateTrip(
+        TripCreateRequest request, AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        var errors = new List<ValidationError>();
+        if (string.IsNullOrWhiteSpace(request.Reference))
+        {
+            errors.Add(new("reference", "Reference is required."));
+        }
+
+        if (request.PlannedEndUtc <= request.PlannedStartUtc)
+        {
+            errors.Add(new("plannedEndUtc", "The planned end must be after the planned start."));
+        }
+
+        if (errors.Count > 0) return ApiProblems.Validation(errors);
+
+        var reference = request.Reference.Trim().ToUpperInvariant();
+        if (await db.Trips.AnyAsync(t => t.Reference == reference, ct))
+        {
+            return ApiProblems.Conflict("DUPLICATE_TRIP_REFERENCE", "A trip with this reference already exists.");
+        }
+
+        var trip = new Trip
+        {
+            TenantId = tenant.TenantId,
+            Reference = reference,
+            Status = TripStatuses.Planned,
+            PlannedStartUtc = DateTime.SpecifyKind(request.PlannedStartUtc, DateTimeKind.Utc),
+            PlannedEndUtc = DateTime.SpecifyKind(request.PlannedEndUtc, DateTimeKind.Utc)
+        };
+
+        db.Trips.Add(trip);
+        await db.SaveChangesAsync(ct);
+        await ApiHelpers.AuditAsync(db, tenant, "Trip", trip.Id, "create", null,
+            new { trip.Reference, trip.PlannedStartUtc, trip.PlannedEndUtc }, ct);
+        return Results.Created($"/api/v1/trips/{trip.Id}", TripDto(trip));
+    }
+
+    private static async Task<IResult> GetTrip(Guid id, AppDbContext db, CancellationToken ct)
+    {
+        var trip = await db.Trips.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (trip is null) return ApiProblems.NotFound();
+
+        var assignment = await db.Assignments.AsNoTracking()
+            .Where(a => a.TripId == id)
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .FirstOrDefaultAsync(ct);
+
+        string? driverName = null;
+        string? driverCode = null;
+        string? vehicleRegistration = null;
+        EligibilityDecision? eligibility = null;
+
+        if (assignment is not null)
+        {
+            driverName = await db.Drivers.AsNoTracking()
+                .Where(d => d.Id == assignment.DriverId)
+                .Select(d => d.NameEn)
+                .FirstOrDefaultAsync(ct);
+            driverCode = await db.Drivers.AsNoTracking()
+                .Where(d => d.Id == assignment.DriverId)
+                .Select(d => d.Code)
+                .FirstOrDefaultAsync(ct);
+            vehicleRegistration = await db.Vehicles.AsNoTracking()
+                .Where(v => v.Id == assignment.VehicleId)
+                .Select(v => v.Registration)
+                .FirstOrDefaultAsync(ct);
+
+            if (!string.IsNullOrWhiteSpace(assignment.EligibilitySnapshot))
+            {
+                try
+                {
+                    eligibility = JsonSerializer.Deserialize<EligibilityDecision>(
+                        assignment.EligibilitySnapshot,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                }
+                catch (JsonException)
+                {
+                    eligibility = null;
+                }
+            }
+        }
+
+        return Results.Ok(new
+        {
+            trip.Id,
+            trip.Reference,
+            trip.Status,
+            trip.PlannedStartUtc,
+            trip.PlannedEndUtc,
+            trip.StartedAtUtc,
+            trip.CompletedAtUtc,
+            assignment = assignment is null
+                ? null
+                : new
+                {
+                    assignment.Id,
+                    assignment.Status,
+                    assignment.CheckedAtUtc,
+                    driverId = assignment.DriverId,
+                    driverName,
+                    driverCode,
+                    vehicleId = assignment.VehicleId,
+                    vehicleRegistration,
+                    eligibility
+                }
+        });
+    }
+
+    private static async Task<IResult> AssignmentOptions(AppDbContext db, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var drivers = await db.Drivers.AsNoTracking()
+            .Where(d => d.IsActive)
+            .OrderBy(d => d.NameEn)
+            .ToListAsync(ct);
+        var vehicles = await db.Vehicles.AsNoTracking()
+            .Where(v => v.IsActive)
+            .OrderBy(v => v.Registration)
+            .ToListAsync(ct);
+        var documents = await db.Documents.AsNoTracking()
+            .Where(d => d.IsActive)
+            .ToListAsync(ct);
+
+        var driverOptions = drivers.Select(driver =>
+        {
+            var licence = documents
+                .Where(d => d.DriverId == driver.Id && d.DocumentType == DocumentTypes.Licence)
+                .OrderByDescending(d => d.CreatedAtUtc)
+                .FirstOrDefault();
+            var status = licence is null ? "missing" : ApiHelpers.DocumentStatus(licence, now);
+            var eligible = status is "valid" or "expiring";
+            return new
+            {
+                driver.Id,
+                driver.NameEn,
+                driver.NameBn,
+                driver.Code,
+                licenceStatus = status,
+                eligible,
+                reason = eligible ? null : $"Licence {status}"
+            };
+        }).ToList();
+
+        var vehicleOptions = vehicles.Select(vehicle =>
+        {
+            var registration = documents
+                .Where(d => d.VehicleId == vehicle.Id && d.DocumentType == DocumentTypes.Registration)
+                .OrderByDescending(d => d.CreatedAtUtc)
+                .FirstOrDefault();
+            var insurance = documents
+                .Where(d => d.VehicleId == vehicle.Id && d.DocumentType == DocumentTypes.Insurance)
+                .OrderByDescending(d => d.CreatedAtUtc)
+                .FirstOrDefault();
+            var registrationStatus = registration is null ? "missing" : ApiHelpers.DocumentStatus(registration, now);
+            var insuranceStatus = insurance is null ? "missing" : ApiHelpers.DocumentStatus(insurance, now);
+            var eligible = registrationStatus is "valid" or "expiring" &&
+                           insuranceStatus is "valid" or "expiring";
+            var reason = eligible
+                ? null
+                : registrationStatus is not ("valid" or "expiring")
+                    ? $"Registration {registrationStatus}"
+                    : $"Insurance {insuranceStatus}";
+            return new
+            {
+                vehicle.Id,
+                vehicle.Registration,
+                registrationStatus,
+                insuranceStatus,
+                eligible,
+                reason
+            };
+        }).ToList();
+
+        return Results.Ok(new
+        {
+            drivers = driverOptions,
+            vehicles = vehicleOptions,
+            driversHidden = driverOptions.Count(d => !d.eligible),
+            vehiclesHidden = vehicleOptions.Count(v => !v.eligible)
+        });
+    }
+
+    private static object TripDto(Trip trip) => new
+    {
+        trip.Id,
+        trip.Reference,
+        trip.Status,
+        trip.PlannedStartUtc,
+        trip.PlannedEndUtc,
+        trip.StartedAtUtc,
+        trip.CompletedAtUtc
+    };
+
     private static async Task<IResult> ListTrips(
         AppDbContext db, int? page, int? pageSize, CancellationToken ct)
     {
         var (p, s) = ApiHelpers.Page(page, pageSize);
         var query = db.Trips.AsNoTracking();
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(t => t.PlannedStartUtc)
+        var items = await query.OrderByDescending(t => t.PlannedStartUtc)
             .Skip((p - 1) * s).Take(s)
             .Select(t => new { t.Id, t.Reference, t.Status, t.PlannedStartUtc, t.PlannedEndUtc, t.StartedAtUtc, t.CompletedAtUtc })
             .ToListAsync(ct);
