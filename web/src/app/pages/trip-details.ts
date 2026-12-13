@@ -8,6 +8,26 @@ import { TripDetail, dhakaDateTime } from '../core/models';
   template: `
     <app-modal [title]="'Trip ' + detail.reference" (closed)="closed.emit()">
       <div data-testid="trip-detail">
+        <h3 style="font-size:14px;margin-bottom:8px">Route</h3>
+        <table style="margin-bottom:14px">
+          <tbody>
+            <tr>
+              <th>Origin</th>
+              <td>{{ detail.origin ?? '?' }}</td>
+            </tr>
+            <tr>
+              <th>Destination</th>
+              <td>{{ detail.destination ?? '?' }}</td>
+            </tr>
+            @if (detail.routeNotes) {
+              <tr>
+                <th>Notes</th>
+                <td>{{ detail.routeNotes }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
         <div class="stats" style="margin-bottom:14px">
           <div class="stat">
             <p class="value" style="font-size:18px">{{ detail.status }}</p>

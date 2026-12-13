@@ -22,7 +22,13 @@ public sealed record DocumentRequest(
     DateOnly IssueDate,
     DateOnly ExpiryDate);
 public sealed record AssignmentRequest(Guid TripId, Guid DriverId, Guid VehicleId, DateTime? PlannedStartUtc);
-public sealed record TripCreateRequest(string Reference, DateTime PlannedStartUtc, DateTime PlannedEndUtc);
+public sealed record TripCreateRequest(
+    string Reference,
+    string? Origin,
+    string? Destination,
+    string? RouteNotes,
+    DateTime PlannedStartUtc,
+    DateTime PlannedEndUtc);
 public sealed record TripActionRequest(DateTime? ClientRecordedAt);
 public sealed record TemplateRequest(string Code, string Language, string SubjectTemplate, string BodyTemplate);
 public sealed record RuleRequest(

@@ -65,6 +65,9 @@ async function signIn(page, email, password) {
   );
   await page.locator('[data-testid="new-trip"]').click();
   const reference = await page.inputValue('#new-trip-reference');
+  await page.fill('#new-trip-origin', 'Dhaka Depot');
+  await page.fill('#new-trip-destination', 'Sylhet');
+  await page.fill('#new-trip-notes', 'Via Bhaluka');
   await page.locator('[data-testid="save-trip"]').click();
   await page.waitForFunction(
     () => document.querySelector('[data-testid="trips-notice"]')?.textContent?.includes('created'),
@@ -81,6 +84,10 @@ async function signIn(page, email, password) {
   await detail.waitFor({ state: 'visible', timeout: 15000 });
   const dialog = await page.locator('[role="dialog"]').textContent();
   check('new trip details open', dialog.includes(reference) && dialog.includes('Planned start'));
+  check(
+    'new trip details show the route',
+    dialog.includes('Dhaka Depot') && dialog.includes('Sylhet'),
+  );
   await context.close();
 }
 

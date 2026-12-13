@@ -79,6 +79,9 @@ public sealed class Document : TenantEntity
 public sealed class Trip : TenantEntity
 {
     public string Reference { get; set; } = string.Empty;
+    public string? Origin { get; set; }
+    public string? Destination { get; set; }
+    public string? RouteNotes { get; set; }
     public string Status { get; set; } = TripStatuses.Planned;
     public DateTime PlannedStartUtc { get; set; }
     public DateTime PlannedEndUtc { get; set; }

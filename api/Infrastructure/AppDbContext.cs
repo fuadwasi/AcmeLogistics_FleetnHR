@@ -101,6 +101,9 @@ public sealed class AppDbContext(
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Reference).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Origin).HasMaxLength(200);
+            entity.Property(x => x.Destination).HasMaxLength(200);
+            entity.Property(x => x.RouteNotes).HasMaxLength(1000);
             entity.HasIndex(x => new { x.TenantId, x.Reference }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.Status, x.PlannedStartUtc });
             entity.Property(x => x.RowVersion).IsRowVersion();

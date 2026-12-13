@@ -1118,12 +1118,27 @@ components:
     TripCreateRequest:
       required:
       - reference
+      - origin
+      - destination
+      - routeNotes
       - plannedStartUtc
       - plannedEndUtc
       type: object
       properties:
         reference:
           type: string
+        origin:
+          type:
+          - 'null'
+          - string
+        destination:
+          type:
+          - 'null'
+          - string
+        routeNotes:
+          type:
+          - 'null'
+          - string
         plannedStartUtc:
           type: string
           format: date-time

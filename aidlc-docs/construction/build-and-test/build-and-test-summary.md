@@ -14,7 +14,7 @@ the selection is printed on every run and recorded as a deviation below.
 |---|---|
 | `dotnet build` | 0 errors |
 | Unit tests | 20 passed, 0 failed |
-| API tests | 62 passed, 0 failed |
+| API tests | 71 passed, 0 failed |
 | Angular unit tests | 12 passed, 0 failed |
 | Access-control API tests | 22 of the 62 above |
 | Playwright UI tests | 14 passed, 0 failed |

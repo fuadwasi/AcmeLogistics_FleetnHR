@@ -359,3 +359,15 @@
 **Context**: "Trip creation and detail viewing are now discoverable for permitted users and read-only for company administrators and HR."
 
 ---
+
+## CONSTRUCTION - Trip route details
+
+**Timestamp**: 2026-12-14T03:20:00Z
+
+**User Input**: "trip should have a route deatils. which is missing"
+
+**AI Response**: "Added origin, destination and optional route notes to trips through migration 20261213205933_AddTripRoute. The New trip modal takes the route, the Trips list shows an Origin to Destination column, and the details popup shows a Route block before the assignment and eligibility snapshot. Existing trips are backfilled on startup and the seeded trip carries a route with notes. OpenAPI regenerated with the new create fields. During deployment the host SQL Server, stopped at 03:00 by a maintenance stop request, failed to restart because diagnostic runs had left root-owned log files; ownership of /var/opt/mssql was restored to mssql, the service restarted and recovered every database, the API migrated and returned ready. Verified live: route shown in the list and details, trip created with a route, assignment and snapshot shown; 9/9 and 11/11 live checks pass."
+
+**Context**: "Trip routes are implemented, migrated and visible to staff; the SQL outage was environmental and recovered with all databases intact."
+
+---

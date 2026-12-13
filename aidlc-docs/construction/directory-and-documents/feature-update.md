@@ -57,6 +57,18 @@ and tests; it is deliberately out of scope for this assessment.
 The assignment endpoint still re-checks eligibility and returns 409
 `DOCUMENT_EXPIRED`; the filtered list is a usability guard, not the authority.
 
+### Trip route (2026-12-14)
+
+A trip had no route. Added origin, destination and optional route notes:
+
+- `POST /api/v1/trips` requires origin and destination and accepts route notes;
+- `GET /api/v1/trips` and `GET /api/v1/trips/{id}` return the route;
+- the New trip modal has Origin, Destination and Route notes fields;
+- the trips table has a Route column and the details popup shows a Route block;
+- existing trips are backfilled with `Dhaka Depot` to `Chattogram` on startup, and
+  the seeded trip carries a route with notes;
+- migration `20261213205933_AddTripRoute`.
+
 ### Trips screen (2026-12-14)
 
 Trip creation was only reachable inside Dispatch, which only fleet and platform

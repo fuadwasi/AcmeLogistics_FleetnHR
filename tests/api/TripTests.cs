@@ -18,6 +18,9 @@ public sealed class TripTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var created = await client.PostAsJsonAsync("/api/v1/trips", new
         {
             reference,
+            origin = "Dhaka Depot",
+            destination = "Chattogram",
+            routeNotes = "Via Cumilla; 264 km",
             plannedStartUtc = start,
             plannedEndUtc = end
         });
@@ -42,6 +45,9 @@ public sealed class TripTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var first = await client.PostAsJsonAsync("/api/v1/trips", new
         {
             reference,
+            origin = "Dhaka Depot",
+            destination = "Chattogram",
+            routeNotes = "Via Cumilla; 264 km",
             plannedStartUtc = start,
             plannedEndUtc = start.AddHours(2)
         });
@@ -50,6 +56,9 @@ public sealed class TripTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var second = await client.PostAsJsonAsync("/api/v1/trips", new
         {
             reference,
+            origin = "Dhaka Depot",
+            destination = "Chattogram",
+            routeNotes = "Via Cumilla; 264 km",
             plannedStartUtc = start,
             plannedEndUtc = start.AddHours(2)
         });
@@ -66,11 +75,32 @@ public sealed class TripTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var response = await client.PostAsJsonAsync("/api/v1/trips", new
         {
             reference = "TRIP-BAD-DATE",
+            origin = "Dhaka Depot",
+            destination = "Chattogram",
             plannedStartUtc = start,
             plannedEndUtc = start.AddHours(-1)
         });
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Trip_WhenOriginMissing_Returns422()
+    {
+        var client = await ClientFor("fleet@acme.example", "Fleet@12345");
+        var start = DateTime.UtcNow.AddHours(2);
+
+        var response = await client.PostAsJsonAsync("/api/v1/trips", new
+        {
+            reference = "TRIP-NO-ROUTE",
+            destination = "Chattogram",
+            plannedStartUtc = start,
+            plannedEndUtc = start.AddHours(2)
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("errors").TryGetProperty("origin", out _));
     }
 
     [Fact]
@@ -80,6 +110,8 @@ public sealed class TripTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var response = await client.PostAsJsonAsync("/api/v1/trips", new
         {
             reference = "TRIP-NOPE",
+            origin = "Dhaka Depot",
+            destination = "Chattogram",
             plannedStartUtc = DateTime.UtcNow.AddHours(1),
             plannedEndUtc = DateTime.UtcNow.AddHours(3)
         });
@@ -101,6 +133,9 @@ public sealed class TripTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var created = await client.PostAsJsonAsync("/api/v1/trips", new
         {
             reference = $"TRIP-DETAIL-{Guid.NewGuid():N}"[..20].ToUpperInvariant(),
+            origin = "Dhaka Depot",
+            destination = "Chattogram",
+            routeNotes = "Via Cumilla; 264 km",
             plannedStartUtc = start,
             plannedEndUtc = start.AddHours(2)
         });
@@ -116,6 +151,9 @@ public sealed class TripTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Created, assignment.StatusCode);
 
         var detail = await client.GetFromJsonAsync<JsonElement>($"/api/v1/trips/{tripId}");
+        Assert.Equal("Dhaka Depot", detail.GetProperty("origin").GetString());
+        Assert.Equal("Chattogram", detail.GetProperty("destination").GetString());
+        Assert.Equal("Via Cumilla; 264 km", detail.GetProperty("routeNotes").GetString());
         var assigned = detail.GetProperty("assignment");
         Assert.Equal(JsonValueKind.Object, assigned.ValueKind);
         Assert.Equal(driver.GetProperty("nameEn").GetString(), assigned.GetProperty("driverName").GetString());

@@ -73,9 +73,11 @@ dry run and letters, and a driver is pointed at the mobile application. Guests
 and forbidden deep links are redirected, and every API call is authorised
 server-side, not just hidden in the interface.
 
-The **Trips** screen is available to every staff role: it lists trips with a
-search and status filter, and every row opens a Details popup with the
-assignment, driver, vehicle and the eligibility snapshot captured at assignment.
+The **Trips** screen is available to every staff role: it lists trips with their
+route (origin and destination), a search and status filter, and every row opens
+a Details popup with the route, assignment, driver, vehicle and the eligibility
+snapshot captured at assignment. Trip creation takes a reference, origin,
+destination, optional route notes and Dhaka planned start/end.
 Platform administrators and fleet managers can create a trip there; company
 administrators and HR officers have read-only access. Dispatch keeps the
 assignment form and offers only drivers and vehicles whose documents are valid

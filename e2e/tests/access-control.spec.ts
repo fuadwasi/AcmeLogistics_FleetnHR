@@ -113,6 +113,8 @@ async function mockApi(page: Page, options: { rejectLogin?: boolean } = {}) {
             {
               id: 'trip-1',
               reference: 'TRIP-TEST-01',
+              origin: 'Dhaka Depot',
+              destination: 'Chattogram',
               status: 'planned',
               plannedStartUtc: '2026-12-15T04:00:00Z',
               plannedEndUtc: '2026-12-15T06:00:00Z',
@@ -135,6 +137,9 @@ async function mockApi(page: Page, options: { rejectLogin?: boolean } = {}) {
         body: JSON.stringify({
           id: 'trip-1',
           reference: 'TRIP-TEST-01',
+          origin: 'Dhaka Depot',
+          destination: 'Chattogram',
+          routeNotes: 'Via Cumilla; 264 km',
           status: 'assigned',
           plannedStartUtc: '2026-12-15T04:00:00Z',
           plannedEndUtc: '2026-12-15T06:00:00Z',
@@ -538,26 +543,6 @@ test('dispatch hides drivers with an invalid licence', async ({ page }) => {
   await expect(page.getByText('1 driver(s) and 0 vehicle(s)')).toBeVisible();
 });
 
-test('fleet manager creates a trip from the modal', async ({ page }) => {
-  let posted: Record<string, unknown> | null = null;
-  await mockApi(page);
-  page.on('request', (request) => {
-    if (request.url().endsWith('/api/v1/trips') && request.method() === 'POST') {
-      posted = request.postDataJSON() as Record<string, unknown>;
-    }
-  });
-
-  await signIn(page, 'fleet@acme.example');
-  await page.goto('/dispatch');
-  await page.locator('[data-testid="new-trip"]').click();
-  await expect(page.locator('[data-testid="trip-form"]')).toBeVisible();
-  await page.locator('[data-testid="save-trip"]').click();
-
-  await expect(page.locator('[data-testid="dispatch-notice"]')).toContainText('created');
-  expect(posted).not.toBeNull();
-  expect(String(posted!.reference)).toContain('TRIP-');
-});
-
 test('trip details open in a popup', async ({ page }) => {
   await mockApi(page);
   await signIn(page, 'fleet@acme.example');
@@ -594,6 +579,8 @@ test('company administrator can read trips and details but cannot create them', 
   await expect(detail).toContainText('Eligible Driver');
   await expect(detail).toContainText('DHAKA-TEST-1');
   await expect(detail).toContainText('Eligibility snapshot');
+  await expect(detail).toContainText('Dhaka Depot');
+  await expect(detail).toContainText('Chattogram');
 });
 
 test('fleet manager creates a trip from the Trips screen', async ({ page }) => {
@@ -609,9 +596,12 @@ test('fleet manager creates a trip from the Trips screen', async ({ page }) => {
   await page.goto('/trips');
   await page.locator('[data-testid="new-trip"]').click();
   await expect(page.locator('[data-testid="trip-form"]')).toBeVisible();
+  await page.fill('#new-trip-destination', 'Sylhet');
   await page.locator('[data-testid="save-trip"]').click();
 
   await expect(page.locator('[data-testid="trips-notice"]')).toContainText('created');
   expect(posted).not.toBeNull();
   expect(String(posted!.reference)).toContain('TRIP-');
+  expect(posted!.origin).toBe('Dhaka Depot');
+  expect(posted!.destination).toBe('Sylhet');
 });

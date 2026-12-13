@@ -83,6 +83,8 @@ export interface DocumentRow {
 export interface TripRow {
   id: string;
   reference: string;
+  origin: string | null;
+  destination: string | null;
   status: string;
   plannedStartUtc: string;
   plannedEndUtc: string;
@@ -239,6 +241,9 @@ export interface EligibilityDocument {
 export interface TripDetail {
   id: string;
   reference: string;
+  origin: string | null;
+  destination: string | null;
+  routeNotes: string | null;
   status: string;
   plannedStartUtc: string;
   plannedEndUtc: string;

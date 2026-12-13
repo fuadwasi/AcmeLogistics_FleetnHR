@@ -544,6 +544,16 @@ public static class FleetEndpoints
             errors.Add(new("reference", "Reference is required."));
         }
 
+        if (string.IsNullOrWhiteSpace(request.Origin))
+        {
+            errors.Add(new("origin", "Origin is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Destination))
+        {
+            errors.Add(new("destination", "Destination is required."));
+        }
+
         if (request.PlannedEndUtc <= request.PlannedStartUtc)
         {
             errors.Add(new("plannedEndUtc", "The planned end must be after the planned start."));
@@ -561,6 +571,9 @@ public static class FleetEndpoints
         {
             TenantId = tenant.TenantId,
             Reference = reference,
+            Origin = request.Origin!.Trim(),
+            Destination = request.Destination!.Trim(),
+            RouteNotes = string.IsNullOrWhiteSpace(request.RouteNotes) ? null : request.RouteNotes.Trim(),
             Status = TripStatuses.Planned,
             PlannedStartUtc = DateTime.SpecifyKind(request.PlannedStartUtc, DateTimeKind.Utc),
             PlannedEndUtc = DateTime.SpecifyKind(request.PlannedEndUtc, DateTimeKind.Utc)
@@ -569,7 +582,7 @@ public static class FleetEndpoints
         db.Trips.Add(trip);
         await db.SaveChangesAsync(ct);
         await ApiHelpers.AuditAsync(db, tenant, "Trip", trip.Id, "create", null,
-            new { trip.Reference, trip.PlannedStartUtc, trip.PlannedEndUtc }, ct);
+            new { trip.Reference, trip.Origin, trip.Destination, trip.PlannedStartUtc, trip.PlannedEndUtc }, ct);
         return Results.Created($"/api/v1/trips/{trip.Id}", TripDto(trip));
     }
 
@@ -622,6 +635,9 @@ public static class FleetEndpoints
         {
             trip.Id,
             trip.Reference,
+            trip.Origin,
+            trip.Destination,
+            trip.RouteNotes,
             trip.Status,
             trip.PlannedStartUtc,
             trip.PlannedEndUtc,
@@ -722,6 +738,9 @@ public static class FleetEndpoints
     {
         trip.Id,
         trip.Reference,
+        trip.Origin,
+        trip.Destination,
+        trip.RouteNotes,
         trip.Status,
         trip.PlannedStartUtc,
         trip.PlannedEndUtc,
@@ -737,7 +756,18 @@ public static class FleetEndpoints
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(t => t.PlannedStartUtc)
             .Skip((p - 1) * s).Take(s)
-            .Select(t => new { t.Id, t.Reference, t.Status, t.PlannedStartUtc, t.PlannedEndUtc, t.StartedAtUtc, t.CompletedAtUtc })
+            .Select(t => new
+            {
+                t.Id,
+                t.Reference,
+                t.Origin,
+                t.Destination,
+                t.Status,
+                t.PlannedStartUtc,
+                t.PlannedEndUtc,
+                t.StartedAtUtc,
+                t.CompletedAtUtc
+            })
             .ToListAsync(ct);
         return ApiHelpers.Page(items, p, s, total);
     }

@@ -1,16 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { Modal } from '../core/modal';
-import {
-  AssignmentRow,
-  TripRow,
-  describeError,
-  dhakaDateTime,
-  dhakaForInput,
-  dhakaInputToUtc,
-} from '../core/models';
+import { AssignmentRow, TripDetail, TripRow, describeError, dhakaDateTime } from '../core/models';
+import { TripDetails } from './trip-details';
 
 interface DriverOption {
   id: string;
@@ -38,41 +32,9 @@ interface DispatchOptions {
   vehiclesHidden: number;
 }
 
-interface EligibilityDocuments {
-  type: string;
-  status: string;
-  expiryDate: string | null;
-  reason: string | null;
-}
-
-interface TripDetail {
-  id: string;
-  reference: string;
-  status: string;
-  plannedStartUtc: string;
-  plannedEndUtc: string;
-  startedAtUtc: string | null;
-  completedAtUtc: string | null;
-  assignment: {
-    id: string;
-    status: string;
-    checkedAtUtc: string;
-    driverId: string;
-    driverName: string | null;
-    driverCode: string | null;
-    vehicleId: string;
-    vehicleRegistration: string | null;
-    eligibility: {
-      isEligible: boolean;
-      checkedAtDhaka: string;
-      documents: EligibilityDocuments[];
-    } | null;
-  } | null;
-}
-
 @Component({
   selector: 'app-dispatch',
-  imports: [FormsModule, Modal],
+  imports: [FormsModule, RouterLink, TripDetails],
   template: `
     <header class="page-head">
       <div>
@@ -82,7 +44,7 @@ interface TripDetail {
           Drivers and vehicles with an invalid document are hidden from the assignment lists.
         </p>
       </div>
-      <button type="button" (click)="openTripForm()" data-testid="new-trip">New trip</button>
+      <a routerLink="/trips">Create or review trips</a>
     </header>
 
     @if (error()) {
@@ -92,130 +54,8 @@ interface TripDetail {
       <p class="banner ok" data-testid="dispatch-notice">{{ notice() }}</p>
     }
 
-    @if (tripFormOpen()) {
-      <app-modal title="New trip" (closed)="tripFormOpen.set(false)">
-        <form (ngSubmit)="createTrip()" data-testid="trip-form">
-          <div class="form-grid">
-            <div class="field">
-              <label for="trip-reference">Reference</label>
-              <input
-                id="trip-reference"
-                name="reference"
-                [(ngModel)]="tripForm.reference"
-                required
-              />
-            </div>
-            <div class="field">
-              <label for="trip-start">Planned start (Dhaka)</label>
-              <input
-                id="trip-start"
-                name="start"
-                type="datetime-local"
-                [(ngModel)]="tripForm.start"
-                required
-              />
-            </div>
-            <div class="field">
-              <label for="trip-end">Planned end (Dhaka)</label>
-              <input
-                id="trip-end"
-                name="end"
-                type="datetime-local"
-                [(ngModel)]="tripForm.end"
-                required
-              />
-            </div>
-          </div>
-          <div class="modal-actions">
-            <button type="button" class="ghost" (click)="tripFormOpen.set(false)">Cancel</button>
-            <button type="submit" [disabled]="busy()" data-testid="save-trip">Create trip</button>
-          </div>
-        </form>
-      </app-modal>
-    }
-
     @if (detail(); as trip) {
-      <app-modal [title]="'Trip ' + trip.reference" (closed)="detail.set(null)">
-        <div data-testid="trip-detail">
-          <div class="stats" style="margin-bottom:14px">
-            <div class="stat">
-              <p class="value" style="font-size:18px">{{ trip.status }}</p>
-              <p class="label">Status</p>
-            </div>
-            <div class="stat">
-              <p class="value" style="font-size:14px">{{ dhaka(trip.plannedStartUtc) }}</p>
-              <p class="label">Planned start (Dhaka)</p>
-            </div>
-            <div class="stat">
-              <p class="value" style="font-size:14px">{{ dhaka(trip.plannedEndUtc) }}</p>
-              <p class="label">Planned end (Dhaka)</p>
-            </div>
-          </div>
-
-          @if (trip.assignment; as assigned) {
-            <h3 style="font-size:14px;margin-bottom:8px">Assignment</h3>
-            <table>
-              <tbody>
-                <tr>
-                  <th>Driver</th>
-                  <td>{{ assigned.driverName }} · {{ assigned.driverCode }}</td>
-                </tr>
-                <tr>
-                  <th>Vehicle</th>
-                  <td>{{ assigned.vehicleRegistration }}</td>
-                </tr>
-                <tr>
-                  <th>Status</th>
-                  <td>{{ assigned.status }}</td>
-                </tr>
-                <tr>
-                  <th>Checked (Dhaka)</th>
-                  <td>{{ dhaka(assigned.checkedAtUtc) }}</td>
-                </tr>
-              </tbody>
-            </table>
-
-            @if (assigned.eligibility; as eligibility) {
-              <h3 style="font-size:14px;margin:14px 0 8px">Eligibility snapshot</h3>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Document</th>
-                    <th>Status</th>
-                    <th>Expiry</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (document of eligibility.documents; track document.type) {
-                    <tr>
-                      <td>{{ document.type }}</td>
-                      <td>
-                        <span
-                          class="badge"
-                          [class.ok]="document.status === 'valid'"
-                          [class.warn]="document.status === 'expiring'"
-                          [class.bad]="
-                            document.status !== 'valid' && document.status !== 'expiring'
-                          "
-                        >
-                          {{ document.status }}
-                        </span>
-                      </td>
-                      <td>{{ document.expiryDate ?? '—' }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            }
-          } @else {
-            <p class="empty">This trip has no assignment yet.</p>
-          }
-
-          <div class="modal-actions">
-            <button type="button" class="ghost" (click)="detail.set(null)">Close</button>
-          </div>
-        </div>
-      </app-modal>
+      <app-trip-details [detail]="trip" (closed)="detail.set(null)" />
     }
 
     <form class="card" style="margin-bottom:16px" (ngSubmit)="assign()">
@@ -238,7 +78,7 @@ interface TripDetail {
           <select id="trip" name="tripId" [(ngModel)]="form.tripId">
             <option value="">Select a trip</option>
             @for (trip of assignableTrips(); track trip.id) {
-              <option [value]="trip.id">{{ trip.reference }} · {{ trip.status }}</option>
+              <option [value]="trip.id">{{ tripLabel(trip) }}</option>
             }
           </select>
         </div>
@@ -322,15 +162,15 @@ interface TripDetail {
 
     <h2 style="font-size:15px;margin:20px 0 8px">Trips</h2>
     @if (trips().length === 0) {
-      <p class="empty">No trips yet. Create one with New trip.</p>
+      <p class="empty">No trips yet. Create one on the Trips screen.</p>
     } @else {
       <table data-testid="trips-table">
         <thead>
           <tr>
             <th>Reference</th>
+            <th>Route</th>
             <th>Status</th>
             <th>Planned start (Dhaka)</th>
-            <th>Planned end (Dhaka)</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -338,11 +178,11 @@ interface TripDetail {
           @for (trip of trips(); track trip.id) {
             <tr>
               <td>{{ trip.reference }}</td>
+              <td>{{ route(trip) }}</td>
               <td>
                 <span class="badge" [class.ok]="trip.status === 'planned'">{{ trip.status }}</span>
               </td>
               <td>{{ dhaka(trip.plannedStartUtc) }}</td>
-              <td>{{ dhaka(trip.plannedEndUtc) }}</td>
               <td>
                 <button
                   type="button"
@@ -374,11 +214,9 @@ export class DispatchPage {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
-  protected readonly tripFormOpen = signal(false);
   protected readonly detail = signal<TripDetail | null>(null);
 
   protected form = { tripId: '', driverId: '', vehicleId: '' };
-  protected tripForm = { reference: '', start: '', end: '' };
 
   constructor() {
     void this.boot();
@@ -386,6 +224,20 @@ export class DispatchPage {
 
   protected dhaka(value: string | null | undefined): string {
     return dhakaDateTime(value);
+  }
+
+  protected route(trip: TripRow): string {
+    if (!trip.origin || !trip.destination) {
+      return '—';
+    }
+
+    return `${trip.origin} → ${trip.destination}`;
+  }
+
+  protected tripLabel(trip: TripRow): string {
+    return trip.origin && trip.destination
+      ? `${trip.reference} · ${trip.origin} → ${trip.destination}`
+      : trip.reference;
   }
 
   protected assignableTrips(): TripRow[] {
@@ -402,40 +254,6 @@ export class DispatchPage {
 
   protected vehicleLabel(id: string): string {
     return this.options()?.vehicles.find((v) => v.id === id)?.registration ?? id.slice(0, 8);
-  }
-
-  protected openTripForm(): void {
-    const now = new Date();
-    const start = new Date(now.getTime() + 60 * 60 * 1000);
-    const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
-    const stamp = now.toISOString().slice(0, 10).replace(/-/g, '');
-    this.tripForm = {
-      reference: `TRIP-${stamp}-${Math.floor(Math.random() * 9000 + 1000)}`,
-      start: dhakaForInput(start.toISOString()),
-      end: dhakaForInput(end.toISOString()),
-    };
-    this.error.set('');
-    this.tripFormOpen.set(true);
-  }
-
-  protected async createTrip(): Promise<void> {
-    this.error.set('');
-    this.busy.set(true);
-    try {
-      const created = await this.api.post<TripRow>('/api/v1/trips', {
-        reference: this.tripForm.reference,
-        plannedStartUtc: dhakaInputToUtc(this.tripForm.start),
-        plannedEndUtc: dhakaInputToUtc(this.tripForm.end),
-      });
-      this.notice.set(`Trip ${created.reference} created.`);
-      this.tripFormOpen.set(false);
-      this.form.tripId = created.id;
-      await this.load();
-    } catch (error) {
-      this.error.set(describeError(error));
-    } finally {
-      this.busy.set(false);
-    }
   }
 
   protected async openDetail(trip: TripRow): Promise<void> {

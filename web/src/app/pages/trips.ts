@@ -53,6 +53,35 @@ import { TripDetails } from './trip-details';
               />
             </div>
             <div class="field">
+              <label for="new-trip-origin">Origin</label>
+              <input
+                id="new-trip-origin"
+                name="origin"
+                [(ngModel)]="form.origin"
+                placeholder="Dhaka Depot"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="new-trip-destination">Destination</label>
+              <input
+                id="new-trip-destination"
+                name="destination"
+                [(ngModel)]="form.destination"
+                placeholder="Chattogram"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="new-trip-notes">Route notes (optional)</label>
+              <input
+                id="new-trip-notes"
+                name="notes"
+                [(ngModel)]="form.notes"
+                placeholder="Via Cumilla; 264 km"
+              />
+            </div>
+            <div class="field">
               <label for="new-trip-start">Planned start (Dhaka)</label>
               <input
                 id="new-trip-start"
@@ -112,6 +141,7 @@ import { TripDetails } from './trip-details';
         <thead>
           <tr>
             <th>Reference</th>
+            <th>Route</th>
             <th>Status</th>
             <th>Planned start (Dhaka)</th>
             <th>Planned end (Dhaka)</th>
@@ -122,6 +152,7 @@ import { TripDetails } from './trip-details';
           @for (trip of visible(); track trip.id) {
             <tr>
               <td>{{ trip.reference }}</td>
+              <td>{{ trip.origin ?? '—' }} → {{ trip.destination ?? '—' }}</td>
               <td>
                 <span class="badge" [class.ok]="trip.status === 'planned'">{{ trip.status }}</span>
               </td>
@@ -162,7 +193,7 @@ export class TripsPage {
 
   protected query = '';
   protected status = '';
-  protected form = { reference: '', start: '', end: '' };
+  protected form = { reference: '', origin: '', destination: '', notes: '', start: '', end: '' };
 
   constructor() {
     void this.load();
@@ -188,6 +219,9 @@ export class TripsPage {
     const stamp = now.toISOString().slice(0, 10).replace(/-/g, '');
     this.form = {
       reference: `TRIP-${stamp}-${Math.floor(Math.random() * 9000 + 1000)}`,
+      origin: 'Dhaka Depot',
+      destination: '',
+      notes: '',
       start: dhakaForInput(start.toISOString()),
       end: dhakaForInput(end.toISOString()),
     };
@@ -201,6 +235,9 @@ export class TripsPage {
     try {
       const created = await this.api.post<TripRow>('/api/v1/trips', {
         reference: this.form.reference,
+        origin: this.form.origin,
+        destination: this.form.destination,
+        routeNotes: this.form.notes,
         plannedStartUtc: dhakaInputToUtc(this.form.start),
         plannedEndUtc: dhakaInputToUtc(this.form.end),
       });

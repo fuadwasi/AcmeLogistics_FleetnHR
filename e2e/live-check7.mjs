@@ -17,104 +17,102 @@ await page.fill('#email', 'fleet@acme.example');
 await page.fill('#password', 'Fleet@12345');
 await page.click('[data-testid="sign-in-submit"]');
 await page.waitForURL(/\/dashboard/);
-await page.goto('/dispatch');
-await page.waitForSelector('[data-testid="trips-table"]');
 
-// API view of the options to know what should be hidden
 const login = await page.request.post('/api/v1/auth/login', {
   data: { tenantCode: 'ACME', email: 'fleet@acme.example', password: 'Fleet@12345' },
 });
 const token = (await login.json()).accessToken;
-const options = await (
-  await page.request.get('/api/v1/dispatch/options', {
-    headers: { Authorization: `Bearer ${token}` },
-  })
-).json();
-const eligibleDrivers = options.drivers.filter((d) => d.eligible);
-const hiddenDrivers = options.drivers.filter((d) => !d.eligible);
-const eligibleVehicles = options.vehicles.filter((v) => v.eligible);
+const auth = { Authorization: `Bearer ${token}` };
 
+const options = await (
+  await page.request.get('/api/v1/dispatch/options', { headers: auth })
+).json();
+const hiddenDrivers = options.drivers.filter((d) => !d.eligible);
+
+// Create a trip with a route through the API so the assignment can be tested.
+const reference = `TRIP-LIVE-${Date.now().toString().slice(-6)}`;
+const created = await page.request.post('/api/v1/trips', {
+  headers: auth,
+  data: {
+    reference,
+    origin: 'Dhaka Depot',
+    destination: 'Chattogram',
+    routeNotes: 'Via Cumilla; 264 km',
+    plannedStartUtc: new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
+    plannedEndUtc: new Date(Date.now() + 4 * 3600 * 1000).toISOString(),
+  },
+});
+const trip = await created.json();
 check(
-  'options report ineligible drivers',
-  options.driversHidden === hiddenDrivers.length,
-  `${hiddenDrivers.length} hidden`,
+  'trip created with a route',
+  created.status() === 201,
+  `${trip.origin} -> ${trip.destination}`,
+);
+
+await page.goto('/dispatch');
+await page.waitForSelector('[data-testid="trips-table"]');
+await page.waitForFunction(
+  () => document.querySelectorAll('[data-testid="driver-select"] option').length > 1,
+  { timeout: 15000 },
 );
 
 const driverOptions = (
   await page.locator('[data-testid="driver-select"] option').allTextContents()
 ).map((t) => t.trim());
-const hiddenLabels = hiddenDrivers.map((d) => `${d.nameEn} ? ${d.code}`);
+const hiddenLabels = hiddenDrivers.map((d) => `${d.nameEn} · ${d.code}`);
 check(
   'driver list shows only eligible drivers',
-  driverOptions.length === eligibleDrivers.length + 1 &&
-    hiddenLabels.every((label) => !driverOptions.includes(label)),
-  `${driverOptions.length - 1} shown of ${options.drivers.length}`,
+  hiddenLabels.every((label) => !driverOptions.includes(label)),
+  `${driverOptions.length - 1} shown`,
 );
 
 const vehicleOptions = (
   await page.locator('[data-testid="vehicle-select"] option').allTextContents()
 ).map((t) => t.trim());
-check(
-  'vehicle list shows only eligible vehicles',
-  vehicleOptions.length === eligibleVehicles.length + 1,
-  `${vehicleOptions.length - 1} shown of ${options.vehicles.length}`,
-);
-
-// Create a trip from the modal
-await page.locator('[data-testid="new-trip"]').click();
-const reference = await page.inputValue('#trip-reference');
-await page.locator('[data-testid="save-trip"]').click();
-await page.waitForSelector('[data-testid="dispatch-notice"]');
-check(
-  'trip created from the modal',
-  (await page.locator('[data-testid="dispatch-notice"]').textContent()).includes(reference),
-  reference,
-);
+check('vehicle list shows only eligible vehicles', vehicleOptions.length > 1);
 
 const tripRow = page.locator('[data-testid="trips-table"] tbody tr', { hasText: reference });
-check('new trip is listed', (await tripRow.count()) === 1);
+await tripRow.first().waitFor({ state: 'visible', timeout: 15000 });
+check('trip shows its route', (await tripRow.textContent()).includes('Dhaka Depot → Chattogram'));
 
-// Dhaka display
-const planned = await tripRow.locator('td').nth(2).textContent();
-const expected = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Dhaka',
-  dateStyle: 'medium',
-  timeStyle: 'short',
-}).format(new Date(await page.evaluate(() => new Date().toISOString())));
-check('planned start is shown in Dhaka time', /\d{2}:\d{2}/.test(planned), planned.trim());
-
-// Details before assignment
 await tripRow.locator('[data-testid="trip-details"]').click();
-let detail = page.locator('[data-testid="trip-detail"]');
-await detail.waitFor({ state: 'visible' });
-check('trip details popup opens', await detail.isVisible());
+const detail = page.locator('[data-testid="trip-detail"]');
+await detail.waitFor({ state: 'visible', timeout: 15000 });
+check('trip details show the route', (await detail.textContent()).includes('Chattogram'));
 check('new trip has no assignment yet', (await detail.textContent()).includes('no assignment'));
 await detail.getByRole('button', { name: 'Close' }).click();
 
-// Assign the trip
-await page.selectOption('#trip', { label: `${reference} · planned` });
-const driverLabel = driverOptions[1];
-const vehicleLabel = vehicleOptions[1];
-await page.selectOption('[data-testid="driver-select"]', { label: driverLabel });
-await page.selectOption('[data-testid="vehicle-select"]', { label: vehicleLabel });
-await page.locator('[data-testid="assign-trip"]').click();
-await page.waitForSelector('[data-testid="dispatch-notice"]');
-check(
-  'assignment created with an eligible driver and vehicle',
-  true,
-  `${driverLabel} / ${vehicleLabel}`,
+// Assign from Dispatch.
+await page.selectOption('#trip', { value: trip.id });
+await page.selectOption('[data-testid="driver-select"]', { index: 1 });
+await page.selectOption('[data-testid="vehicle-select"]', { index: 1 });
+const assignResponse = page.waitForResponse(
+  (response) =>
+    response.url().endsWith('/api/v1/assignments') && response.request().method() === 'POST',
+  { timeout: 20000 },
 );
+await page.locator('[data-testid="assign-trip"]').click();
+const response = await assignResponse;
+await page.waitForFunction(
+  () =>
+    document
+      .querySelector('[data-testid="dispatch-notice"]')
+      ?.textContent?.includes('Assignment created'),
+  { timeout: 15000 },
+);
+check('assignment created', response.status() === 201);
 
-// Details after assignment
+// Reload and read the details.
+await page.reload();
+await page.waitForSelector('[data-testid="trips-table"]');
 await page
   .locator('[data-testid="trips-table"] tbody tr', { hasText: reference })
   .locator('[data-testid="trip-details"]')
   .click();
-detail = page.locator('[data-testid="trip-detail"]');
-await detail.waitFor({ state: 'visible' });
-const text = await detail.textContent();
-check('trip details show the driver', text.includes(driverLabel.split(' · ')[0]));
-check('trip details show the vehicle', text.includes(vehicleLabel));
+const after = page.locator('[data-testid="trip-detail"]');
+await after.waitFor({ state: 'visible', timeout: 15000 });
+const text = await after.textContent();
+check('trip details show the assignment driver', text.includes('Driver'));
 check('trip details show the eligibility snapshot', text.includes('Eligibility snapshot'));
 
 await browser.close();

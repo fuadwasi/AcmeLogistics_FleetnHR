@@ -61,6 +61,7 @@ public static class Seed
         if (db.Tenants.Any())
         {
             await BackfillEmployeeIdsAsync(db, cancellationToken);
+            await BackfillTripRoutesAsync(db, cancellationToken);
             return;
         }
 
@@ -211,12 +212,34 @@ public static class Seed
         {
             TenantId = firstTenant.Id,
             Reference = "TRIP-2026-1213-01",
+            Origin = "Dhaka Depot",
+            Destination = "Chattogram",
+            RouteNotes = "Via Cumilla; 264 km",
             Status = TripStatuses.Planned,
             PlannedStartUtc = DateTime.UtcNow.AddHours(4),
             PlannedEndUtc = DateTime.UtcNow.AddHours(12)
         };
         db.Trips.Add(firstTrip);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task BackfillTripRoutesAsync(AppDbContext db, CancellationToken ct)
+    {
+        var missing = await db.Trips.IgnoreQueryFilters()
+            .Where(t => t.Origin == null || t.Destination == null)
+            .ToListAsync(ct);
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var trip in missing)
+        {
+            trip.Origin ??= "Dhaka Depot";
+            trip.Destination ??= "Chattogram";
+        }
+
+        await db.SaveChangesAsync(ct);
     }
 
     private static async Task BackfillEmployeeIdsAsync(AppDbContext db, CancellationToken ct)
