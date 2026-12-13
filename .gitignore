@@ -11,6 +11,10 @@
 *.pem
 secrets.json
 
+# --- Local hosting credentials (never commit) -------------------------------
+HOSTING-CREDENTIALS.local.md
+*.local.md
+
 # --- Build output -----------------------------------------------------------
 **/bin/
 **/obj/
@@ -21,6 +25,7 @@ secrets.json
 **/coverage/
 **/playwright-report/
 **/test-results/
+/build/
 
 # --- Tooling and editor state ----------------------------------------------
 .vs/

@@ -287,3 +287,15 @@
 **Context**: "Deployment is ready to execute once credentials arrive. No production host has been touched yet."
 
 ---
+
+## OPERATIONS - Demo hosted at erp.radiowavehub.com
+
+**Timestamp**: 2026-12-13T23:20:00Z
+
+**User Input**: "host the demo server ... on the server we already hosted a site https://erp.radiowavehub.com ... I want to remove that previous site and host this new one instead ... don't touch the ufw and continue with the current resources of the server. Seed demo data. Store the used credential on a md file with git ignored."
+
+**AI Response**: "Replaced the previous application on erp.radiowavehub.com with this build. Inspected the host first: Ubuntu 22.04, nginx terminating TLS for the domain, a shared SQL Server 2022 instance already used by other sites, .NET 10 runtime installed, and the old Orvionix HR site running as `orvionix-hr-api.service` on port 5090 with static files in /var/www/orvionix. Made a full backup to /home/fuad/backups/acme-20261213-225311 (nginx vhost, systemd unit, enabled state, /opt/orvionix, /var/www/orvionix, /var/lib/orvionix). Did not reset or alter the shared `sa` account; instead created database `AcmeLogistics` and a dedicated `acme_app` login with db_owner on that database only. Published the API and built the console on the workstation, uploaded them, and installed `/opt/acme-logistics` with `acme-logistics-api.service` on 127.0.0.1:5091, an environment file at /etc/acme-logistics/acme.env with 0600 root ownership, and a new nginx vhost that reuses the existing Let's Encrypt certificate. Stopped and disabled the old service, removed its directories, enabled the new vhost after `nginx -t`, and left the firewall untouched. Verified through HTTPS: health 200, console 200, OpenAPI 200 with 37363 bytes, swagger 302, HTTP to HTTPS 301, all five role sign-ins, 3 tenants, 5 users, 80 vehicles, 110 drivers, 8 templates and 2 rules, and a live assignment attempt that returned 409 DOCUMENT_EXPIRED for a registration expired on 2026-12-11 in Dhaka. Hosting credentials are stored only in the git-ignored `HOSTING-CREDENTIALS.local.md`; no secret was written to a tracked file."
+
+**Context**: "The demo is live and the previous site is removed but recoverable from the backup. Firewall rules were not modified."
+
+---

@@ -10,11 +10,12 @@ with a dry run that writes nothing; and it renders templates as text, never as
 code. A small Angular console covers sign-in, user administration, fleet data,
 dispatch, rules, dry runs and letters.
 
-**Status:** construction complete for the API, console and tests. The graded
-behaviours are implemented, the SQL Server schema and seed apply, and the unit,
-API, Angular and Playwright suites pass. `make run` starts the whole stack in one
-command: it uses Docker Compose when the engine can run containers and otherwise
-falls back to SQL Server LocalDB, naming the selected database on every run.
+**Status:** construction complete for the API, console and tests, and the demo is
+hosted at https://erp.radiowavehub.com. The graded behaviours are implemented, the
+SQL Server schema and seed apply, and the unit, API, Angular and Playwright suites
+pass. `make run` starts the whole stack in one command: it uses Docker Compose
+when the engine can run containers and otherwise falls back to SQL Server LocalDB,
+naming the selected database on every run.
 
 ## Setup
 
@@ -48,6 +49,9 @@ query filters and seed are identical.
 `make run` starts the API on `http://localhost:5080`. The OpenAPI document is at
 `http://localhost:5080/openapi/v1.json` and `/swagger` redirects to it. Health
 checks are at `/health/live` and `/health/ready`.
+
+Hosted demo: https://erp.radiowavehub.com (see
+`aidlc-docs/operations/hosted-deployment.md`).
 
 The seed creates three client companies, one user per role, 80 vehicles, 110
 drivers, documents on both sides of expiry, English and Bangla templates, and
