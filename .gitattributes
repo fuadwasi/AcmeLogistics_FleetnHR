@@ -1,0 +1,2 @@
+# Shell scripts run on Linux hosts; keep LF so they execute after checkout.
+*.sh text eol=lf

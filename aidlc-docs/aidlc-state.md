@@ -4,8 +4,8 @@
 - **Project**: Project 3 - Acme Logistics Fleet and HR Letters
 - **Project Type**: Greenfield
 - **Start Date**: 2026-12-11T12:06:35Z
-- **Current Stage**: CONSTRUCTION complete; submission and cleanup pending
-- **Current Status**: The API, Angular console and all test suites are in place. 20 unit, 40 API, 12 Angular and 11 Playwright tests pass. API line coverage is 80.59 percent; console coverage is 100 percent. `make lint` passes all four checks: dotnet format, Angular ESLint, and Prettier for the console and Playwright projects. `make run` is a verified one-command start: it probes Docker, falls back to SQL Server LocalDB when the engine cannot start containers, and the API creates the database, applies the migration and seeds from a clean state. LocalDB is the recorded deviation path for this machine because Docker cannot start Linux containers; the banner names the selected database on every run. The NuGet advisory is resolved with System.Security.Cryptography.Pkcs 10.0.13; no vulnerable packages remain. No submission commit or tag has been created.
+- **Current Stage**: SUBMISSION complete; hosting the demo is the only remaining action
+- **Current Status**: All AI-DLC stages are complete. The API, Angular console and suites are in place: 20 unit, 40 API, 12 Angular and 11 Playwright tests pass, API line coverage is 80.59 percent and console coverage is 100 percent. `make lint` and `make test` exit 0. `make run` is a verified one-command start with an automatic Docker-or-LocalDB decision. `docs/api/openapi.yaml` is exported from the running API (37 paths, 50 operations) and matches every mapped route. The working `docs/` files were archived outside the repository, `SUBMISSION.md` is filled, and production hosting assets are committed: `docker-compose.prod.yml`, `.env.production.example`, `scripts/deploy.sh` and `aidlc-docs/operations/production-runbook.md`. No vulnerable NuGet packages remain. Tag `submission-v1` marks the hand-in snapshot.
 
 ## Workspace State
 - **Existing Code**: No application code. The repository contains documentation, repository-hygiene files, the SQL Server Compose service, Dockerfile placeholders, the Makefile and the AI-DLC document set.
@@ -45,7 +45,7 @@
 - [x] Build and Test (unit, API on SQL Server, Angular and Playwright; Docker Compose start caveat)
 
 ### OPERATIONS PHASE
-- [ ] Operations (placeholder)
+- [x] Operations prepared: production compose, environment template, deploy script and runbook; execution waits for host credentials
 
 ## Inception Artifacts
 
@@ -89,8 +89,20 @@
 | Angular console | `web/` | 10 routed screens; 12 unit tests pass |
 | Playwright | `e2e/` | 11 passing |
 | Build and test docs | `aidlc-docs/construction/build-and-test/` | Created |
-| Wireframes | `docs/wireframes/console-wireframes.html` | Working artifact |
-| Renderable diagrams | `docs/diagrams/*.svg` | ERD, class and architecture diagrams rendered |
+| Wireframes | `docs/wireframes/console-wireframes.html` | Archived outside the repo at hand-in |
+| Renderable diagrams | `docs/diagrams/*.svg` | Archived outside the repo at hand-in |
+
+## Submission and Operations Artifacts
+
+| Artifact | Path | Status |
+|---|---|---|
+| OpenAPI document | `docs/api/openapi.yaml` | Exported from the running API; 37 paths, 50 operations |
+| Submission form | `SUBMISSION.md` | Filled |
+| Production compose | `docker-compose.prod.yml` | Prepared; three services, only nginx publishes a port |
+| Production environment | `.env.production.example` | Prepared; deploy script rejects `CHANGE_ME` |
+| Deploy script | `scripts/deploy.sh` | Prepared; builds, starts and gates on `/health/ready` |
+| Operations runbook | `aidlc-docs/operations/production-runbook.md` | Prepared |
+| Tag | `submission-v1` | Hand-in snapshot |
 
 ## Decisions Locked
 - **D-01**: A document is valid through the end of its expiry date in Dhaka; expired at the next Dhaka midnight. A future expiry is valid. Invalid means a missing or unparseable expiry, an expiry not after the issue date, or a future issue date; a bad date is rejected at write and fails closed at eligibility.
@@ -122,12 +134,14 @@
 | Design gate before code | Learner | 2026-12-13 | Approved; unit gate also approved |
 
 ## Next Step
-Phases 16 to 19 are complete. Proceed to the submission phase: export
-`docs/api/openapi.yaml`, finalise README and SUBMISSION, clean the working
-`docs/` files, run the final audit and tag `submission-v1`. Keep the Docker
-Compose SQL Server start caveat in the hand-in notes.
+Host the demo once the server credentials arrive: copy `.env.production.example`
+to `.env`, fill the required values, run `scripts/deploy.sh`, then verify
+`/health/ready`, a seeded sign-in, `/openapi/v1.json` and the console through the
+public URL. The runbook in `aidlc-docs/operations/production-runbook.md` lists
+every step and the hosting checklist.
 
 ## Revision History
+- **2026-12-13**: Submission complete. Exported `docs/api/openapi.yaml` (OpenAPI 3.1.1, 37 paths, 50 operations) and confirmed it matches all 47 mapped routes plus health and swagger. Filled `SUBMISSION.md` with the learner list, run and test commands, the six graded behaviours and their code locations. Archived the working `docs/` files outside the repository, leaving only `docs/api/openapi.yaml`. Added the operations assets: `docker-compose.prod.yml` (mssql, api, web; only nginx publishes a port), `.env.production.example`, `scripts/deploy.sh` with a readiness gate, extended `web/nginx.conf` proxies for health, openapi and swagger, and `aidlc-docs/operations/production-runbook.md`. Tagged `submission-v1`.
 - **2026-12-13**: Made the one-command start real and verifiable. `make run` now runs `scripts/start.ps1`, which loads `.env`, probes the Docker engine, proves a throwaway container can start, and otherwise starts SQL Server LocalDB. The Docker Compose branch is attempted first and only skipped when the engine cannot start containers. Verified from a clean state - LocalDB instance deleted and the orphaned `.mdf` removed - so the log shows `CREATE DATABASE [AcmeLogistics]`, `Applying migration '20261213145712_InitialCreate'`, the seed inserts and `Now listening on: http://localhost:5080`, with 80 vehicles, 110 drivers and 5 users served afterwards. `make lint` and `make test` were rerun and both exit 0. Recorded LocalDB as a deviation with an explicit banner rather than a silent substitution.
 - **2026-12-13**: Added the Phase 19 lint gate. Installed Angular ESLint 22.8.0 with the recommended template and accessibility rules, and Prettier 3.8.1 for `web` and `e2e`. `make lint` now runs dotnet format, `ng lint`, console Prettier and Playwright Prettier; all pass with zero findings. Fixed 14 ESLint findings: one `array-type` in a spec and thirteen `label-has-associated-control` in the console wireframe screens. `make test` still passes 20 unit, 40 API, 12 Angular and 11 Playwright tests.
 - **2026-12-13**: Resolved the high-severity NuGet advisory by updating `System.Security.Cryptography.Pkcs` from 10.0.7 to the patched 10.0.13. `dotnet list package --vulnerable --include-transitive` reports no vulnerable packages for the API or API tests. `make test` passes 20 unit, 40 API, 12 Angular and 11 Playwright tests; API coverage 80.59 percent; `dotnet format` exits 0.

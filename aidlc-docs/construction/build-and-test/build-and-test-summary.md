@@ -156,6 +156,10 @@ state of this reference machine.
 2. OpenAPI export to `docs/api/openapi.yaml`, final README, SUBMISSION, cleanup
    and the final audit are outside Phases 16-19.
 
+The hand-in follow-ups are complete: `docs/api/openapi.yaml` is exported (37
+paths, 50 operations), `SUBMISSION.md` is filled, the working `docs/` files were
+archived outside the repository, and the submission is tagged `submission-v1`.
+
 The `System.Security.Cryptography.Pkcs` advisory is resolved: the package is
 updated from 10.0.7 to the patched **10.0.13**, and
 `dotnet list package --vulnerable --include-transitive` reports no vulnerable

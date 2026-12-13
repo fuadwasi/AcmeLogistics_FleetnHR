@@ -65,6 +65,25 @@ The Angular console is started with `cd web && npm start` and runs on
 `http://localhost:4200`. It has ten routed screens: dashboard, sign-in, users,
 vehicles, drivers, documents, dispatch, rules, dry run and letters.
 
+The committed API contract is `docs/api/openapi.yaml`, exported from the running
+service. Swagger UI is at `/swagger` and the JSON document at
+`/openapi/v1.json`.
+
+## Deploy
+
+`docker-compose.prod.yml` runs SQL Server, the API and the nginx front end on one
+host. Only nginx publishes a port; it serves the console and proxies the API,
+health, OpenAPI and Swagger paths.
+
+```sh
+cp .env.production.example .env   # fill every CHANGE_ME value
+./scripts/deploy.sh
+```
+
+The script builds, starts and waits for `/health/ready`, then prints the service
+state. TLS, backups, upgrades and rollback are covered in
+`aidlc-docs/operations/production-runbook.md`.
+
 ## Test
 
 ```sh

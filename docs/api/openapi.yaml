@@ -1,0 +1,1124 @@
+openapi: 3.1.1
+info:
+  title: Acme.Api | v1
+  version: 1.0.0
+servers:
+- url: http://localhost:5080/
+paths:
+  /swagger:
+    get:
+      tags:
+      - Acme.Api
+      responses:
+        '200':
+          description: OK
+  /health/live:
+    get:
+      tags:
+      - Acme.Api
+      responses:
+        '200':
+          description: OK
+  /health/ready:
+    get:
+      tags:
+      - Acme.Api
+      responses:
+        '200':
+          description: OK
+  /api/v1/auth/login:
+    post:
+      tags:
+      - IdentityEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - IdentityEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - IdentityEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/tenants:
+    get:
+      tags:
+      - IdentityEndpoints
+      responses:
+        '200':
+          description: OK
+    post:
+      tags:
+      - IdentityEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/users:
+    get:
+      tags:
+      - IdentityEndpoints
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+    post:
+      tags:
+      - IdentityEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/users/{id}:
+    get:
+      tags:
+      - IdentityEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+    put:
+      tags:
+      - IdentityEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+    delete:
+      tags:
+      - IdentityEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/vehicles:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+    post:
+      tags:
+      - FleetEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/vehicles/{id}:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+    put:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/drivers:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+    post:
+      tags:
+      - FleetEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriverRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/drivers/{id}:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+    put:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriverRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/documents:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: driverId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: vehicleId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        schema:
+          type: string
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+    post:
+      tags:
+      - FleetEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/documents/{id}:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/eligibility:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: driverId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: vehicleId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: at
+        in: query
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: OK
+  /api/v1/assignments:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+    post:
+      tags:
+      - FleetEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignmentRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/assignments/{id}:
+    delete:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/trips:
+    get:
+      tags:
+      - FleetEndpoints
+      parameters:
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+  /api/mobile/v1/me/day:
+    get:
+      tags:
+      - MobileEndpoints
+      responses:
+        '200':
+          description: OK
+  /api/mobile/v1/trips/{id}/start:
+    post:
+      tags:
+      - MobileEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/mobile/v1/trips/{id}/complete:
+    post:
+      tags:
+      - MobileEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/mobile/v1/me/letters:
+    get:
+      tags:
+      - MobileEndpoints
+      parameters:
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+  /api/mobile/v1/me/letters/{id}:
+    get:
+      tags:
+      - MobileEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/templates:
+    get:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+    post:
+      tags:
+      - RuleEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/templates/{id}/approve:
+    post:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/rules:
+    get:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+    post:
+      tags:
+      - RuleEndpoints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/rules/{id}:
+    get:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+    put:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/rules/{id}/validate:
+    post:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/rules/{id}/publish:
+    post:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/rules/{id}/disable:
+    post:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/rules/{id}/dry-run:
+    post:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DryRunRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/rules/{id}/run:
+    post:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DryRunRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/letters:
+    get:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+  /api/v1/letters/{id}:
+    get:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+  /api/v1/letters/{id}/resend:
+    post:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LetterResendRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+  /api/v1/audit:
+    get:
+      tags:
+      - RuleEndpoints
+      parameters:
+      - name: page
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      - name: pageSize
+        in: query
+        schema:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+      responses:
+        '200':
+          description: OK
+components:
+  schemas:
+    AssignmentRequest:
+      required:
+      - tripId
+      - driverId
+      - vehicleId
+      - plannedStartUtc
+      type: object
+      properties:
+        tripId:
+          type: string
+          format: uuid
+        driverId:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        plannedStartUtc:
+          type:
+          - 'null'
+          - string
+          format: date-time
+    DocumentRequest:
+      required:
+      - driverId
+      - vehicleId
+      - documentType
+      - number
+      - issueDate
+      - expiryDate
+      type: object
+      properties:
+        driverId:
+          type:
+          - 'null'
+          - string
+          format: uuid
+        vehicleId:
+          type:
+          - 'null'
+          - string
+          format: uuid
+        documentType:
+          type: string
+        number:
+          type: string
+        issueDate:
+          type: string
+          format: date
+        expiryDate:
+          type: string
+          format: date
+    DriverRequest:
+      required:
+      - code
+      - nameEn
+      - nameBn
+      - phone
+      - email
+      - licenceNumber
+      - preferredLanguage
+      - isActive
+      type: object
+      properties:
+        code:
+          type: string
+        nameEn:
+          type: string
+        nameBn:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        licenceNumber:
+          type: string
+        preferredLanguage:
+          type: string
+        isActive:
+          type:
+          - 'null'
+          - boolean
+    DryRunRequest:
+      required:
+      - from
+      - to
+      - driverId
+      - vehicleId
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        driverId:
+          type:
+          - 'null'
+          - string
+          format: uuid
+        vehicleId:
+          type:
+          - 'null'
+          - string
+          format: uuid
+    LetterResendRequest:
+      required:
+      - reason
+      type: object
+      properties:
+        reason:
+          type:
+          - 'null'
+          - string
+    LoginRequest:
+      required:
+      - tenantCode
+      - email
+      - password
+      type: object
+      properties:
+        tenantCode:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+    RefreshRequest:
+      required:
+      - refreshToken
+      type: object
+      properties:
+        refreshToken:
+          type: string
+    RuleRequest:
+      required:
+      - name
+      - eventType
+      - documentType
+      - direction
+      - offsetDays
+      - coolDownDays
+      - templateCode
+      - recipientRoles
+      type: object
+      properties:
+        name:
+          type: string
+        eventType:
+          type: string
+        documentType:
+          type: string
+        direction:
+          type: string
+        offsetDays:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+        coolDownDays:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+        templateCode:
+          type: string
+        recipientRoles:
+          type: string
+    TemplateRequest:
+      required:
+      - code
+      - language
+      - subjectTemplate
+      - bodyTemplate
+      type: object
+      properties:
+        code:
+          type: string
+        language:
+          type: string
+        subjectTemplate:
+          type: string
+        bodyTemplate:
+          type: string
+    TenantRequest:
+      required:
+      - code
+      - name
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    TripActionRequest:
+      required:
+      - clientRecordedAt
+      type: object
+      properties:
+        clientRecordedAt:
+          type:
+          - 'null'
+          - string
+          format: date-time
+    UserCreateRequest:
+      required:
+      - email
+      - password
+      - role
+      - name
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+        name:
+          type: string
+    UserUpdateRequest:
+      required:
+      - name
+      - role
+      - isActive
+      type: object
+      properties:
+        name:
+          type:
+          - 'null'
+          - string
+        role:
+          type:
+          - 'null'
+          - string
+        isActive:
+          type:
+          - 'null'
+          - boolean
+    VehicleRequest:
+      required:
+      - registration
+      - make
+      - model
+      - year
+      - isActive
+      type: object
+      properties:
+        registration:
+          type: string
+        make:
+          type: string
+        model:
+          type: string
+        year:
+          pattern: ^-?(?:0|[1-9]\d*)$
+          type:
+          - integer
+          - string
+          format: int32
+        isActive:
+          type:
+          - 'null'
+          - boolean
+tags:
+- name: Acme.Api
+- name: IdentityEndpoints
+- name: FleetEndpoints
+- name: MobileEndpoints
+- name: RuleEndpoints

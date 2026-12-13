@@ -1,0 +1,77 @@
+# syntax=docker/dockerfile:1
+# Production compose for a single Linux host.
+#   cp .env.production.example .env
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Only the web container publishes a port. The API and SQL Server stay on the
+# private compose network; nginx serves the console and proxies /api, /health,
+# /openapi and /swagger to the API.
+
+name: acme-logistics
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: acme-mssql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}
+      MSSQL_PID: ${MSSQL_PID:-Developer}
+    volumes:
+      - acme_mssql:/var/opt/mssql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - acme
+
+  api:
+    build:
+      context: ./api
+    image: acme-logistics-api:latest
+    container_name: acme-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: "Server=mssql,1433;Database=AcmeLogistics;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
+      JWT__SigningKey: ${JWT__SigningKey:?set JWT__SigningKey in .env}
+      JWT__Issuer: ${JWT__Issuer:-acme-logistics}
+      JWT__Audience: ${JWT__Audience:-acme-logistics-web}
+      SMTP__Host: ${SMTP__Host:-localhost}
+      SMTP__Port: ${SMTP__Port:-1025}
+      SMTP__From: ${SMTP__From:-no-reply@acme-logistics.local}
+      OUTBOX__MAX_ATTEMPTS: ${OUTBOX__MAX_ATTEMPTS:-5}
+    depends_on:
+      mssql:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - acme
+
+  web:
+    build:
+      context: ./web
+    image: acme-logistics-web:latest
+    container_name: acme-web
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+    networks:
+      - acme
+
+volumes:
+  acme_mssql:
+
+networks:
+  acme:
+    driver: bridge

@@ -263,3 +263,27 @@
 **Context**: "The one-command start is verified from a clean state. The Docker Compose branch remains untestable on this host because the engine cannot start containers; the fallback is automatic and disclosed."
 
 ---
+
+## SUBMISSION - Hand-in artifacts complete
+
+**Timestamp**: 2026-12-13T23:30:00Z
+
+**User Input**: "complete the rest of phases. then I will share server credentials with you and you need to host this"
+
+**AI Response**: "Completed the hand-in phase. Exported the OpenAPI document from the running API to `docs/api/openapi.yaml` (OpenAPI 3.1.1, 37 paths, 50 operations) and reconciled it against the code: 34 API route templates plus health and swagger account for all 47 mapping calls. Rewrote `SUBMISSION.md` with the learner YAML block, run and test commands, the six graded behaviours with their code locations, and the hand-in notes. Archived the working `docs/` material outside the repository, leaving only `docs/api/openapi.yaml`. Added the deployment assets for the hosted demo: `docker-compose.prod.yml` with mssql, api and web where only nginx publishes a port, `.env.production.example`, `scripts/deploy.sh` with a readiness gate and placeholder rejection, extended `web/nginx.conf` proxies for health, openapi and swagger, `.gitattributes` for LF shell scripts, and `aidlc-docs/operations/production-runbook.md`. Validated the compose file with `docker compose config` (exit 0) and the SUBMISSION YAML block by parsing it. Reran `make lint` and `make test`: both exit 0. Created tag `submission-v1`."
+
+**Context**: "Every AI-DLC stage is complete and the submission is tagged. Hosting the demo waits for the server address and credentials; the runbook and deploy script are ready."
+
+---
+
+## OPERATIONS - Hosting preparation
+
+**Timestamp**: 2026-12-13T23:45:00Z
+
+**User Input**: "then I will share server credentials with you and you need to host this"
+
+**AI Response**: "Prepared the operations assets without a host to deploy to. `docker-compose.prod.yml` runs SQL Server 2022, the published API image and the nginx front end on a private network; the API migrates and seeds on first boot. `.env.production.example` documents every required value. `scripts/deploy.sh` rejects unresolved placeholders, builds, starts, polls `/health/ready` for 180 seconds and prints logs on failure. The runbook covers host preparation, firewall ports, TLS with host nginx and certbot or Caddy, backup and restore, upgrade, rollback and the hosting checklist. The stack was validated locally with `docker compose config` only, because this machine's Docker engine cannot start containers."
+
+**Context**: "Deployment is ready to execute once credentials arrive. No production host has been touched yet."
+
+---
