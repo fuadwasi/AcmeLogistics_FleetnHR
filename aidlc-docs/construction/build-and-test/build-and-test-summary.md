@@ -17,7 +17,7 @@ the selection is printed on every run and recorded as a deviation below.
 | API tests | 62 passed, 0 failed |
 | Angular unit tests | 12 passed, 0 failed |
 | Access-control API tests | 22 of the 62 above |
-| Playwright UI tests | 13 passed, 0 failed |
+| Playwright UI tests | 14 passed, 0 failed |
 | API line coverage | 80.59 percent |
 | Console line coverage | 100 percent |
 | `dotnet format --verify-no-changes` | exit 0 |
@@ -42,7 +42,7 @@ Build succeeded.
 Passed! - Failed: 0, Passed: 20 - Acme.UnitTests.dll
 Passed! - Failed: 0, Passed: 62 - Acme.ApiTests.dll
 Test Files 3 passed, Tests 12 passed - Angular
-13 passed - Playwright
+14 passed - Playwright
 
 API line coverage: 80.59%
 Console coverage: 100% statements, 100% branches, 100% functions, 100% lines

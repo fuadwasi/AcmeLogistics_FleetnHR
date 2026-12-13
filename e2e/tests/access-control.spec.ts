@@ -52,6 +52,46 @@ async function mockApi(page: Page, options: { rejectLogin?: boolean } = {}) {
       return;
     }
 
+    if (path === '/api/v1/documents/doc-1/file') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/pdf',
+        body: '%PDF-1.4 test',
+      });
+      return;
+    }
+
+    if (path === '/api/v1/documents') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              id: 'doc-1',
+              driverId: null,
+              vehicleId: 'vehicle-1',
+              documentType: 'registration',
+              number: 'w4235345234523',
+              issueDate: '2026-12-13',
+              expiryDate: '2027-12-13',
+              isActive: true,
+              status: 'valid',
+              owner: 'DHAKA-ACME-002',
+              fileName: 'scan.pdf',
+              contentType: 'application/pdf',
+              fileSize: 13,
+              hasFile: true,
+            },
+          ],
+          page: 1,
+          pageSize: 10,
+          total: 1,
+        }),
+      });
+      return;
+    }
+
     if (path === '/api/v1/users' && request.method() === 'POST') {
       const payload = request.postDataJSON() as Record<string, unknown>;
       await route.fulfill({
@@ -353,4 +393,20 @@ test('documents form offers an optional attachment', async ({ page }) => {
   await expect(input).toBeVisible();
   await expect(input).toHaveAttribute('type', 'file');
   await expect(input).toHaveAttribute('accept', /application\/pdf/);
+});
+
+test('document attachment renders in the viewer without a sanitizer error', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await mockApi(page);
+  await signIn(page, 'fleet@acme.example');
+  await page.goto('/documents');
+  await page.waitForSelector('[data-testid="documents-table"]');
+
+  await page.locator('[data-testid="view-file"]').click();
+
+  const frame = page.locator('[data-testid="file-viewer"] iframe');
+  await expect(frame).toBeVisible();
+  await expect(frame).toHaveAttribute('src', /^blob:/);
+  expect(pageErrors).toEqual([]);
 });

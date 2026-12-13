@@ -323,3 +323,15 @@
 **Context**: "All reported gaps are implemented and verified on the hosted site; the fleet-manager scope is recorded in the README and the feature-update document."
 
 ---
+
+## CONSTRUCTION - Document viewer fix
+
+**Timestamp**: 2026-12-14T02:35:00Z
+
+**User Input**: "attached pdf is not displaying on the document page. can you please check and fix this issue on the ui? check the doc registration DHAKA-ACME-002 w4235345234523 2026-12-13 2027-12-13 valid"
+
+**AI Response**: "Reproduced with the named registration document. The API returned the file correctly (200, application/pdf, 1,335,048 bytes, inline), so the fault was in the console: the iframe bound a raw blob URL and Angular blocked it with NG0904 unsafe resource URL, leaving the frame empty. The viewer now sanitises the object URL with DomSanitizer.bypassSecurityTrustResourceUrl, and the modal adds Open and Download fallbacks. Verified live: the iframe source is a blob URL, fetching it returns the full PDF, and there are no console or page errors. Added a Playwright regression test; 14 Playwright tests pass and the site was redeployed."
+
+**Context**: "Attachment viewing works for the reported document; the file endpoint and tenant policy were unchanged."
+
+---

@@ -63,6 +63,21 @@ Migration: `20261213180223_AddEmployeeIdAndDocumentFiles`.
 Existing users receive an employee ID on the next startup through an idempotent
 backfill (`EMP-<COMPANY>-<sequence>`); new seed users get one during seeding.
 
+### Viewer fix (2026-12-14)
+
+The first viewer bound the blob URL directly to the iframe. Angular treats an
+iframe `src` as a resource URL and raised `NG0904: unsafe value used in a
+resource URL context`, so the frame stayed empty even though the API returned the
+file. The viewer now marks the object URL with
+`DomSanitizer.bypassSecurityTrustResourceUrl` and binds the safe value. The modal
+also offers Open and Download links as a fallback when a browser blocks the
+inline PDF viewer.
+
+Verified on the live site with the document `w4235345234523`
+(`DHAKA-ACME-002`): the iframe source is a `blob:` URL, fetching it returns 200
+`application/pdf` and 1,335,048 bytes, and no console or page error is raised.
+A Playwright regression test asserts the same behaviour with a mocked PDF.
+
 ## 3. Verification
 
 Local gates:

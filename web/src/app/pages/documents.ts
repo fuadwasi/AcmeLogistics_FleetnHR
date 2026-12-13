@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
@@ -119,12 +120,16 @@ import { DocumentRow, DriverRow, VehicleRow, describeError } from '../core/model
             />
           } @else {
             <iframe
-              [src]="file.url"
+              [src]="file.safeUrl"
               [title]="file.name"
               style="width:100%;height:60vh;border:1px solid var(--line)"
             ></iframe>
           }
           <p class="modal-actions">
+            <span class="muted" style="font-size:12px;margin-right:auto">
+              If the preview stays empty, use Download.
+            </span>
+            <a class="muted" [href]="file.url" target="_blank" rel="noopener">Open</a>
             <a class="muted" [href]="file.url" [download]="file.name">Download</a>
           </p>
         </div>
@@ -207,6 +212,7 @@ import { DocumentRow, DriverRow, VehicleRow, describeError } from '../core/model
 export class DocumentsPage {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly canCreate = this.auth.can(['platform_admin', 'fleet_manager']);
   protected readonly rows = signal<DocumentRow[]>([]);
@@ -221,6 +227,7 @@ export class DocumentsPage {
   protected readonly formOpen = signal(false);
   protected readonly viewer = signal<{
     url: string;
+    safeUrl: SafeResourceUrl;
     type: string;
     name: string;
     isImage: boolean;
@@ -334,11 +341,14 @@ export class DocumentsPage {
     try {
       const blob = await this.api.getBlob(`/api/v1/documents/${row.id}/file`);
       this.closeViewer();
+      const objectUrl = URL.createObjectURL(blob);
+      const type = row.contentType ?? blob.type;
       this.viewer.set({
-        url: URL.createObjectURL(blob),
-        type: row.contentType ?? blob.type,
+        url: objectUrl,
+        safeUrl: this.sanitizer.bypassSecurityTrustResourceUrl(objectUrl),
+        type,
         name: row.fileName ?? 'document',
-        isImage: (row.contentType ?? blob.type).startsWith('image/'),
+        isImage: type.startsWith('image/'),
       });
     } catch (error) {
       this.error.set(describeError(error));

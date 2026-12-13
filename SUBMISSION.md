@@ -47,7 +47,7 @@ migration and the idempotent seed itself.
 ## How to test it
 
 ```sh
-make test    # 20 unit, 62 API, 12 Angular, 13 Playwright, with coverage
+make test    # 20 unit, 62 API, 12 Angular, 14 Playwright, with coverage
 make lint    # dotnet format, ng lint, Prettier for web and e2e
 ```
 
